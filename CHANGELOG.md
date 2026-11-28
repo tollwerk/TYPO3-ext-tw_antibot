@@ -47,6 +47,7 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - Sperren gelten nur im Ordner ihrer Site, und der Unique Key umfasst den Ordner. Ohne Ordner wird niemand mehr gesperrt, und das Log warnt; bisher landeten Sperren an der Wurzel des Seitenbaums, wo die Redaktion sie nicht aufheben konnte. Sperren an der Wurzel aus früheren Versionen gelten nicht mehr.
 - Sperren der Art „Wert eines Felds“ wirken: Die neue Option `bannedValues` nennt die Felder, in denen sie gelten. Die Arten sind das Enum `BanKind`, statt der Konstanten `BanStore::ADDRESS` und `BanStore::VALUE`.
 - Zwei gleichzeitige Sperren derselben Adresse werfen keine Exception mehr.
+- Der Hinweis hat kein `role="alert"` mehr, das beim Laden einer Seite niemand ansagt, sondern bekommt mit `autofocus` den Fokus. Er hat eine echte Überschrift, deren Ebene die Option `level` und das Argument `level` nennen, und im Adapter die Kennung des Formulars, zu der dessen Action springt. Die Klassen nimmt der Adapter aus `fluidAdditionalAttributes.class`, statt aus `elementClassAttribute`, das ein Formular nie hat.
 - Eine Sperre kürzt die gespeicherte Einsendung; ein Fehler der Datenbank beim Sperren lässt die Ablehnung bestehen und steht im Log.
 
 ### Entfernt

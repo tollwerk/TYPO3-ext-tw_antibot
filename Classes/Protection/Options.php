@@ -37,6 +37,7 @@ use Tollwerk\TwAntibot\Exception\InvalidOptionException;
  * - ban: whether a refused submission bans the client
  * - session: whether the names of the fields depend on the session
  * - secrets: fields whose values the record of a ban leaves out, such as passwords
+ * - level: level of the heading of the notice, from 1 to 6
  *
  * An unknown key, or a check in a shape other than the one above, throws: a misspelt check would otherwise be off
  * without a word. An invalid value, such as a limit that is no whole number, falls back to its default and is named in
@@ -86,6 +87,7 @@ final readonly class Options
         'ban' => [],
         'session' => [],
         'secrets' => [],
+        'level' => [],
     ];
 
     /**
@@ -119,6 +121,7 @@ final readonly class Options
      * @param boolean               $timing             Whether the times are checked
      * @param boolean               $session            Whether the names of the fields depend on the session
      * @param list<string>          $secrets            Fields whose values the record of a ban leaves out
+     * @param integer               $level              Level of the heading of the notice, from 1 to 6
      * @param list<string>          $problems           Invalid options and settings, replaced by their defaults
      */
     public function __construct(
@@ -143,6 +146,7 @@ final readonly class Options
         public bool $timing = true,
         public bool $session = true,
         public array $secrets = [],
+        public int $level = 2,
         public array $problems = [],
     ) {}
 
@@ -223,6 +227,7 @@ final readonly class Options
             timing: $timing,
             session: $checked->flag($options['session'] ?? null, true, 'session'),
             secrets: self::names($options['secrets'] ?? null),
+            level: $checked->level($options['level'] ?? null, 'level'),
             problems: [...$settings->problems, ...$checked->problems()],
         );
     }

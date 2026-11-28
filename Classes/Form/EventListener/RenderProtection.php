@@ -35,8 +35,8 @@ use TYPO3\CMS\Form\Event\BeforeRenderableIsRenderedEvent;
  * Every way a form reaches the frontend, the content element, the view helper "formvh:render" or a plugin of its own,
  * ends in the renderer, which dispatches this event for the form before it resolves the template. Exchanging the
  * template here replaces the whole form with the notice, which takes the classes of the form and so its place in the
- * layout. The protective fields join the first step as an element of their own; after an expired submission, with an
- * explanation that the form needs sending again.
+ * layout, and its id, which the action of the form jumps to. The protective fields join the first step as an element
+ * of their own; after an expired submission, with an explanation that the form needs sending again.
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot
@@ -115,10 +115,12 @@ final readonly class RenderProtection
      */
     private function close(FormDefinition $form, Guard $guard): void
     {
-        $class = $form->getRenderingOptions()['elementClassAttribute'] ?? '';
+        $attributes = $form->getRenderingOptions()['fluidAdditionalAttributes'] ?? null;
+        $class = \is_array($attributes) ? $attributes['class'] ?? '' : '';
         $form->setRenderingOption('antibotContact', $guard->contact());
         $form->setRenderingOption('antibotRepeated', Verdict::Repeated === $guard->verdict());
         $form->setRenderingOption('antibotClass', \is_string($class) ? $class : '');
+        $form->setRenderingOption('antibotLevel', $guard->level());
         $form->setRenderingOption('templateName', self::NOTICE);
     }
 

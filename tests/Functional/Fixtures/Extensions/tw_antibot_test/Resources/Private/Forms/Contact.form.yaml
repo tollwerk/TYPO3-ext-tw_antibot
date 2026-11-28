@@ -5,7 +5,10 @@ label: Contact
 prototypeName: standard
 renderingOptions:
   submitButtonLabel: Send
+  fluidAdditionalAttributes:
+    class: Contact
   antibot:
+    level: 3
     duplicates:
       parameters: [message]
 finishers:

@@ -92,9 +92,11 @@ final class OptionsTest extends UnitTestCase
             ],
             'duplicates' => ['parameters' => ['message'], 'lifetime' => 600],
             'stopwords' => ['parameters' => ['name', 'message']],
+            'bannedValues' => ['parameters' => ['email']],
             'methods' => ' get - post ',
             'times' => ['minimum' => '5', 'maximum' => 60, 'followup' => 2],
             'ban' => '0',
+            'level' => '3',
         ], new Settings());
 
         self::assertSame(['website' => 'url'], $options->honeypots);
@@ -109,6 +111,8 @@ final class OptionsTest extends UnitTestCase
         self::assertSame(['message'], $options->duplicates);
         self::assertSame(600, $options->duplicateLifetime);
         self::assertSame(['name', 'message'], $options->stopwords);
+        self::assertSame(['email'], $options->bannedValues);
+        self::assertSame(3, $options->level);
         self::assertSame('GET-POST', $options->methods);
         self::assertSame([5, 2, 60], [$options->minimum, $options->followup, $options->maximum]);
         self::assertFalse($options->ban);
@@ -134,6 +138,7 @@ final class OptionsTest extends UnitTestCase
             'methods' => 'GET,POST',
             'times' => ['minimum' => 0, 'maximum' => 7200, 'followup' => 3.5],
             'ban' => 'perhaps',
+            'level' => 7,
         ], new Settings());
 
         self::assertSame(['website' => 'url'], $options->honeypots);
@@ -144,7 +149,8 @@ final class OptionsTest extends UnitTestCase
         self::assertSame('GET-POST', $options->methods);
         self::assertSame([3, 1, 3600], [$options->minimum, $options->followup, $options->maximum]);
         self::assertTrue($options->ban);
-        self::assertCount(11, $options->problems);
+        self::assertSame(2, $options->level);
+        self::assertCount(12, $options->problems);
         self::assertStringContainsString('times.maximum is 7200', implode("\n", $options->problems));
     }
 

@@ -88,6 +88,30 @@ final class OptionValues
     }
 
     /**
+     * Level of a heading
+     *
+     * @param mixed  $value Value; null for the default 2
+     * @param string $name  Name of the option, for the problems
+     *
+     * @return integer From 1 to 6
+     */
+    public function level(mixed $value, string $name): int
+    {
+        if (null === $value) {
+            return 2;
+        }
+
+        $level = self::toInteger($value);
+        if (null === $level || $level < 1 || $level > 6) {
+            $this->problems[] = \sprintf('%s is no level of a heading from 1 to 6, 2 applies', $name);
+
+            return 2;
+        }
+
+        return $level;
+    }
+
+    /**
      * Times of the checks, within the bounds of jkphl/antibot
      *
      * @param array{mixed, mixed, mixed}       $values   Minimum, minimum for a second attempt and maximum; null for

@@ -45,7 +45,13 @@ use TYPO3\CMS\Core\Http\NormalizedParams;
  * see to it.
  *
  * @phpstan-type Field array{name: string, value: string, type: string}
- * @phpstan-type GuardView array{fields: list<Field>, contact: string, expired: boolean, repeated: boolean}
+ * @phpstan-type GuardView array{
+ *     fields: list<Field>,
+ *     contact: string,
+ *     expired: boolean,
+ *     repeated: boolean,
+ *     level: integer,
+ * }
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot
@@ -245,7 +251,18 @@ final class Guard
             'contact' => $this->settings->contact,
             'expired' => Verdict::Expired === $this->verdict,
             'repeated' => Verdict::Repeated === $this->verdict,
+            'level' => $this->options->level,
         ];
+    }
+
+    /**
+     * Level of the heading of the notice
+     *
+     * @return integer From 1 to 6
+     */
+    public function level(): int
+    {
+        return $this->options->level;
     }
 
     /**

@@ -75,11 +75,16 @@ test('the protective fields travel with the form, and the traps stay empty', asy
     expect(parameters.get(`${prefix}[homepage]`)).toBe('');
 });
 
-test('the notice is announced, names the address and is accessible', async ({ page, browser, javaScriptEnabled }) => {
+test('the notice takes the focus, has a heading, names the address and is accessible', async ({
+    page,
+    browser,
+    javaScriptEnabled,
+}) => {
     await page.goto('/var/browser/blocked.html');
-    const notice = page.getByRole('alert');
+    const notice = page.locator('.AntibotNotice');
     await expect(notice).toBeVisible();
-    await expect(notice).toContainText('This form is currently unavailable to you.');
+    await expect(notice).toBeFocused();
+    await expect(notice.getByRole('heading', { level: 2 })).toHaveText('This form is currently unavailable to you.');
     await expect(notice.getByRole('link', { name: 'hello@example.org' })).toHaveAttribute(
         'href',
         'mailto:hello@example.org',

@@ -154,7 +154,13 @@ final class GuardTest extends FunctionalTestCase
 
         self::assertSame($fields, $guard->fields(), 'The fields are handed out once per request');
         self::assertSame(
-            ['fields' => $fields, 'contact' => 'antibot@example.org', 'expired' => false, 'repeated' => false],
+            [
+                'fields' => $fields,
+                'contact' => 'antibot@example.org',
+                'expired' => false,
+                'repeated' => false,
+                'level' => 2,
+            ],
             $guard->view(),
         );
         $instruction = $request->getAttribute('frontend.cache.instruction');

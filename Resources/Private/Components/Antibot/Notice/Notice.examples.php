@@ -24,6 +24,10 @@ return [
             'arguments' => ['contact' => '"Ada <office>"@example.org'],
         ],
         'plain' => ['label' => 'Without a contact address', 'arguments' => []],
+        'placed' => [
+            'label' => 'In place of a form, below a heading of the second level',
+            'arguments' => ['id' => 'contact-1', 'class' => 'Contact', 'level' => 3],
+        ],
         'repeated' => [
             'label' => 'Content that arrived before',
             'arguments' => ['contact' => 'hello@example.org', 'repeated' => true],

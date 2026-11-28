@@ -98,7 +98,7 @@ final class ComponentExamplesTest extends FunctionalTestCase
             self::assertSame('', $trap->getAttribute('value'));
         }
 
-        foreach ($document->querySelectorAll('[role="alert"], a') as $element) {
+        foreach ($document->querySelectorAll('.AntibotNotice__heading, a') as $element) {
             self::assertNotSame('', trim($element->textContent ?? ''));
         }
     }
@@ -126,7 +126,42 @@ final class ComponentExamplesTest extends FunctionalTestCase
 
         self::assertSame('mailto:hello@example.org', $contact->querySelector('a')?->getAttribute('href'));
         self::assertNull($plain->querySelector('a'));
-        self::assertCount(2, $plain->querySelectorAll('p'));
+        self::assertCount(1, $plain->querySelectorAll('p'));
+    }
+
+    /**
+     * The notice takes the focus when its page loads, under a heading, and takes the place of a form
+     *
+     * An alert in the markup of a page that loads is not announced: the notice always comes with a whole page.
+     *
+     * @return void
+     *
+     * @throws ContainerExceptionInterface If a service is missing
+     * @throws UnexpectedValueException If an example is missing
+     */
+    #[Test]
+    public function theNoticeTakesTheFocusUnderAHeading(): void
+    {
+        $renderer = $this->get(ExampleRenderer::class);
+        $plain = HTMLDocument::createFromString(
+            '<!DOCTYPE html><html lang="en"><body>' . $renderer->render('twc:antibot.notice', 'plain'),
+            LIBXML_NOERROR,
+        );
+        $placed = HTMLDocument::createFromString(
+            '<!DOCTYPE html><html lang="en"><body>' . $renderer->render('twc:antibot.notice', 'placed'),
+            LIBXML_NOERROR,
+        );
+
+        $notice = $plain->querySelector('.AntibotNotice');
+        self::assertInstanceOf(Element::class, $notice);
+        self::assertTrue($notice->hasAttribute('autofocus'));
+        self::assertSame('-1', $notice->getAttribute('tabindex'));
+        self::assertFalse($notice->hasAttribute('role'));
+        self::assertFalse($notice->hasAttribute('id'), 'No empty id');
+        self::assertNotNull($plain->querySelector('h2.AntibotNotice__heading'));
+
+        self::assertSame('contact-1', $placed->querySelector('.AntibotNotice.Contact')?->getAttribute('id'));
+        self::assertNotNull($placed->querySelector('h3.AntibotNotice__heading'));
     }
 
     /**

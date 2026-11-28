@@ -77,6 +77,7 @@ renderingOptions:
 | `bannedValues` | lehnt ab und sperrt, wenn eines der Felder `parameters` einen gesperrten Wert trägt, siehe [Sperren](#sperren) |
 | `methods`, `times`, `ban` | wie die Einstellungen der Site, für dieses Formular; `times: false` prüft keine Zeiten |
 | `session` | `false` lässt die Session aus den Namen der Felder, für ein Formular, das beurteilt wird, bevor TYPO3 die Session kennt, etwa eine Anmeldung in einer Middleware |
+| `level` | Ebene der Überschrift des Hinweises, 1 bis 6; Vorgabe 2 |
 | `secrets` | Felder, deren Werte eine Sperre nicht speichert, etwa Passwörter; der Adapter nennt die Elemente vom Typ `Password` und `AdvancedPassword` selbst |
 
 Ein unbekannter Schlüssel und eine Prüfung in anderer Form, etwa `links: [message]` statt `links: {parameters: [message]}`, werfen eine `InvalidOptionException`: Ein Tippfehler wie `stopword` schaltete sonst die Prüfung ohne ein Wort ab. Ein ungültiger Wert, etwa eine Grenze, die keine ganze Zahl ist, gilt nicht und steht im Log, wie bei den Einstellungen der Site; eine leere Grenze lehnte sonst jede Einsendung ab. `0` bedeutet, was es sagt: `links: {maximum: 0}` erlaubt keinen Link. `times`, `session` und `ban` nehmen auch `0` und `1`; nur ein ausdrückliches Nein schaltet ab. Namen in `parameterSet.expected` dürfen verschachtelt sein wie überall, etwa `address[city]`; ein Name wie `address` deckt alles darunter ab.
@@ -100,7 +101,7 @@ $this->view->assignMultiple(['closed' => $closed, 'antibot' => $guard->view()]);
 
 ```html
 <f:if condition="{closed}">
-    <f:then><twc:antibot.notice contact="{antibot.contact}" repeated="{antibot.repeated}" /></f:then>
+    <f:then><twc:antibot.notice contact="{antibot.contact}" repeated="{antibot.repeated}" level="{antibot.level}" /></f:then>
     <f:else>
         <f:form action="register">
             <twc:antibot.fields fields="{antibot.fields}" expired="{antibot.expired}" />
@@ -124,7 +125,7 @@ $this->view->assignMultiple(['closed' => $closed, 'antibot' => $guard->view()]);
 
 - **`judgeFields()`** und **`judgeContent()`** teilen `judge()` für ein Formular mit mehreren Schritten: das erste prüft die Schutzfelder der ersten Seite, das zweite den Inhalt über die übergebenen Werte aller Seiten, unter dem Scope. Nach `judgeFields()` im selben Request prüft `judgeContent()` noch den Inhalt; nach einer Ablehnung gibt es deren Urteil zurück.
 - **`remember()`** merkt sich den Inhalt einer Einsendung, die das Formular am Ende angenommen hat, für `duplicates`, also erst, wenn sie verarbeitet ist; `forget()` vergisst ihn wieder, etwa wenn die Einsendung danach an einer anderen Prüfung scheitert. `remembersContent()` sagt, ob das Formular `duplicates` nutzt.
-- **`view()`** liefert die Argumente der Komponenten: die Schutzfelder, die Kontaktadresse und nach dem Urteil `expired` und `repeated`.
+- **`view()`** liefert die Argumente der Komponenten: die Schutzfelder, die Kontaktadresse, die Ebene der Überschrift des Hinweises und nach dem Urteil `expired` und `repeated`.
 - **`sent()`** liefert die Schutzfelder mit den Werten einer angenommenen Einsendung. Ein Formular mit mehreren Schritten zeigt sie wieder, wenn eine Person auf den ersten zurückgeht; frische Felder verlangten eine neue Wartezeit, und wer gleich weiterklickt, würde abgelehnt.
 - **`keepPagePrivate()`** hält die Seite aus allen Caches. `fields()` ruft es selbst auf; eine Seite, die statt des Formulars nur den Hinweis zeigt, ruft es ausdrücklich auf, denn der Hinweis gilt nur für diesen Client.
 
@@ -142,9 +143,11 @@ Manches, was nicht angenommen wird, sperrt nicht:
 | Komponente | Zweck |
 | --- | --- |
 | `twc:antibot.fields` | die verborgenen Felder und die Honeypots in einem Container mit `hidden`, außerhalb der Fokusreihenfolge und ohne Autofill; mit `expired` davor die Erklärung, dass das Formular noch einmal gesendet werden muss, mit `autofocus` |
-| `twc:antibot.notice` | der Hinweis mit `role="alert"` an Stelle des Formulars, mit der Kontaktadresse als Link; mit `repeated` die Nachricht, dass die Einsendung schon ankam, ohne Kontaktadresse |
+| `twc:antibot.notice` | der Hinweis an Stelle des Formulars, unter einer Überschrift der Ebene `level` (Vorgabe 2), mit der Kontaktadresse als Link; mit `repeated` die Nachricht, dass die Einsendung schon ankam, ohne Kontaktadresse |
 
-Der Hinweis ist für alle gleich formuliert und sagt weder, was angeschlagen hat, noch wer schuld ist. Wer fälschlich hängen bleibt, liest dieselben Sätze wie der Betreiber eines Bots, und beide müssen danach handeln können. `class` gibt ihm weitere Klassen, im Adapter die des Formulars, dessen Platz er einnimmt.
+Der Hinweis ist für alle gleich formuliert und sagt weder, was angeschlagen hat, noch wer schuld ist. Wer fälschlich hängen bleibt, liest dieselben Sätze wie Betreibende eines Bots, und beide müssen danach handeln können. `class` gibt ihm weitere Klassen, `id` eine Kennung; der Adapter gibt ihm die Klassen aus `fluidAdditionalAttributes.class` und die Kennung des Formulars, dessen Platz er einnimmt, und die Action des Formulars springt dorthin. Die Ebene der Überschrift nennt die Option `level`.
+
+Der Hinweis kommt immer mit einer ganzen Seite, und `role="alert"` im Markup einer Seite, die lädt, sagen Screenreader nicht an. Er bekommt deshalb mit `autofocus` den Fokus, und seine Überschrift steht in der Navigation über Überschriften. Die Überschrift trägt die Schrift des umgebenden Textes, fett.
 
 ## Stopwords
 
@@ -167,7 +170,7 @@ Eine Seite mit einem geschützten Formular oder seinem Hinweis kommt aus keinem 
 ## Tests
 
 - **PHPUnit:** Optionen und Einstellungen, die Middleware, die Sperren und Stopwords auf SQLite, der Wächter mit echten Requests, der Adapter mit Formularen von EXT:form im Frontend und jedes Beispiel jeder Komponente.
-- **Browser:** `npm run test:browser` rendert mit `BrowserPagesTest` ein Formular mit Schutzfeldern und den Hinweis nach `var/browser` und prüft beides mit Playwright in Chromium und Firefox, mit und ohne JavaScript, und mit axe: Die Honeypots sind unsichtbar und nicht erreichbar, die Schutzfelder reisen mit dem Formular, der Hinweis wird angekündigt.
+- **Browser:** `npm run test:browser` rendert mit `BrowserPagesTest` ein Formular mit Schutzfeldern und den Hinweis nach `var/browser` und prüft beides mit Playwright in Chromium und Firefox, mit und ohne JavaScript, und mit axe: Die Honeypots sind unsichtbar und nicht erreichbar, die Schutzfelder reisen mit dem Formular, der Hinweis bekommt den Fokus und hat eine Überschrift.
 
 ## Prüfen
 

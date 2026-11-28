@@ -8,3 +8,10 @@
 .AntibotNotice > :last-child {
     margin-block-end: 0;
 }
+
+/* The heading looks like the bold line of text it is, whichever level the page needs */
+.AntibotNotice__heading {
+    margin-block: 1em;
+    font: inherit;
+    font-weight: bold;
+}

@@ -277,7 +277,14 @@ final class FormTest extends FunctionalTestCase
             (string) $trap->getAttribute('name') => 'https://spam.example.org/',
         ]));
 
-        self::assertNotNull($answer->querySelector('.AntibotNotice[role="alert"]'));
+        $form = $page->querySelector('form');
+        self::assertInstanceOf(Element::class, $form);
+        $notice = $answer->querySelector('.AntibotNotice.Contact');
+        self::assertInstanceOf(Element::class, $notice, 'The notice takes the classes of the form');
+        self::assertSame($form->getAttribute('id'), $notice->getAttribute('id'), 'The action jumps to the notice');
+        self::assertStringEndsWith('#' . $form->getAttribute('id'), (string) $form->getAttribute('action'));
+        self::assertTrue($notice->hasAttribute('autofocus'));
+        self::assertNotNull($notice->querySelector('h3.AntibotNotice__heading'), 'The level comes from the form');
         self::assertNull($answer->querySelector('form'));
         $link = $answer->querySelector('.AntibotNotice a');
         self::assertSame('mailto:antibot@example.org', $link?->getAttribute('href'));
