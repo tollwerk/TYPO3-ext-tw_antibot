@@ -1,0 +1,36 @@
+# Protected form with two steps whose content is checked over both, with a finisher that may fail and a redirect
+identifier: checked
+type: Form
+label: Checked
+prototypeName: standard
+renderingOptions:
+  submitButtonLabel: Send
+  antibot:
+    stopwords:
+      parameters: [message]
+    duplicates:
+      parameters: [name]
+finishers:
+  - identifier: TestFailing
+  - identifier: Redirect
+    options:
+      pageUid: 3
+renderables:
+  - identifier: page-1
+    type: Page
+    label: Name
+    renderingOptions:
+      nextButtonLabel: Next
+    renderables:
+      - identifier: name
+        type: Text
+        label: Name
+  - identifier: page-2
+    type: Page
+    label: Message
+    renderingOptions:
+      previousButtonLabel: Back
+    renderables:
+      - identifier: message
+        type: Textarea
+        label: Message

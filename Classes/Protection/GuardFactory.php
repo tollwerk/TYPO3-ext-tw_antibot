@@ -141,15 +141,8 @@ final class GuardFactory
         $clock = new ContextClock($this->context);
         $banStore = new BanStore($this->connectionPool, $settings->storage, $settings->banPeriod, $clock->now());
 
-        $antibot = new Antibot($options->session ? $this->session($request) : '', $form);
-        $antibot->setClock($clock);
-        $antibot->setSecret($this->secret());
+        $antibot = $this->antibot($options->session ? $this->session($request) : '', $form, $clock, $scope);
         $antibot->setClientAddress($this->address($request));
-        $antibot->setLogger(new LibraryLogger($this->logger));
-        if ([] !== $scope) {
-            $antibot->setParameterScope(...$scope);
-        }
-
         $bans = new BanValidator($banStore);
         $antibot->addValidator($bans);
         $antibot->addValidator($this->timing($options));
@@ -157,10 +150,13 @@ final class GuardFactory
             $antibot->addValidator(new HoneypotValidator($options->honeypots));
         }
 
-        $duplicates = $this->addContentChecks($antibot, $options, $scope);
+        // The content is checked apart, after the protective fields and over all values of a form with several steps
+        $content = $this->antibot('', $form, $clock, $scope);
+        $duplicates = $this->addContentChecks($content, $options, $scope);
 
         return $this->guards[$key] = new Guard(
             $antibot,
+            $options->checksContent() ? $content : null,
             $request,
             $scope,
             $options,
@@ -180,6 +176,32 @@ final class GuardFactory
                 $instruction->disableCache('EXT:tw_antibot: A page with protective fields belongs to one visitor');
             },
         );
+    }
+
+    /**
+     * Instance of jkphl/antibot for a form
+     *
+     * @param string       $unique Session the names of the fields depend on; empty for none
+     * @param string       $form   Name of the form
+     * @param ContextClock $clock  Clock
+     * @param list<string> $scope  Names the form submits its fields under
+     *
+     * @return Antibot
+     *
+     * @throws InvalidArgumentException If the scope is invalid
+     * @throws RuntimeException If the instance is set up already
+     */
+    private function antibot(string $unique, string $form, ContextClock $clock, array $scope): Antibot
+    {
+        $antibot = new Antibot($unique, $form);
+        $antibot->setClock($clock);
+        $antibot->setSecret($this->secret());
+        $antibot->setLogger(new LibraryLogger($this->logger));
+        if ([] !== $scope) {
+            $antibot->setParameterScope(...$scope);
+        }
+
+        return $antibot;
     }
 
     /**

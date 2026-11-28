@@ -37,6 +37,9 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - Die Urteile `Verdict::Expired` und `Verdict::Repeated` mit `isAccepted()`: Nur eine angenommene Einsendung darf verarbeitet werden. Ein Formular, das zu lange offen war oder mit den Feldern einer anderen Session oder einer früheren Konfiguration kommt, zeigt sich mit den Eingaben, frischen Feldern und einer Erklärung wieder, statt zu sperren und den Text zu verlieren. Zu schnell gesendet sperrt weiter.
 - Eine Wiederholung bekommt den Hinweis, dass sie schon ankam, statt „nicht angekommen“.
 - „Zurück“ auf die erste Seite eines Formulars mit mehreren Schritten und gleich wieder „Weiter“ sperrt nicht mehr: Die Seite kommt mit den Schutzfeldern zurück, mit denen sie angenommen wurde.
+- Der Inhalt wird erst geprüft, wenn die Schutzfelder bestanden; ein wiederholter Inhalt erspart einem Bot mit gefülltem Honeypot keine Sperre. Eine Änderung der Prüfungen des Inhalts macht offene Formulare nicht mehr veraltet.
+- Formulare mit mehreren Schritten prüfen den Inhalt und `duplicates` auf der letzten Seite über die Werte aller Seiten; vorher prüfte nur die erste Seite ihre eigenen Felder, und `requireComplete` mit Feldern späterer Seiten lehnte alles ab. `Guard::judgeFields()` und `Guard::judgeContent()` teilen das Urteil dafür.
+- Der Adapter merkt sich den Inhalt erst, wenn die Finisher bis auf einen `Redirect` gelaufen sind; nach einem Fehler beim Senden der Mail wurde der zweite Versuch einen Tag lang als Wiederholung abgelehnt.
 
 ### Entfernt
 

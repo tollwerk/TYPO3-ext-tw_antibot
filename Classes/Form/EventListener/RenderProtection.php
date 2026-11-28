@@ -102,8 +102,6 @@ final readonly class RenderProtection
             return;
         }
 
-        // The submission was accepted but a field is invalid: the corrected one is no repetition
-        $guard->forget();
         $this->arm($event->formRuntime, $form, $guard);
     }
 

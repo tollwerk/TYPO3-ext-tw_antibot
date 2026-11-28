@@ -495,7 +495,7 @@ final class GuardTest extends FunctionalTestCase
     #[Test]
     public function aStaleSubmissionComesBackButAnEarlyOneBans(): void
     {
-        $changed = [...self::OPTIONS, 'stopwords' => ['parameters' => ['message']]];
+        $changed = [...self::OPTIONS, 'honeypots' => ['website' => 'url']];
         $stale = $this->submit(['message' => 'Hello'], self::OPTIONS, [], [], $changed);
         self::assertSame(Verdict::Expired, $stale->judge());
         self::assertTrue($stale->view()['expired']);
@@ -586,6 +586,12 @@ final class GuardTest extends FunctionalTestCase
         $plain = $this->submit(['message' => 'Hello'], self::OPTIONS);
         $plain->remember();
         self::assertFalse($plain->hasRemembered(), 'A form that does not refuse repeated content remembers nothing');
+
+        $first->remember();
+        $values = ['message' => 'Hello, I would like to come.'];
+        $trapped = $this->submit($values, $options, ['email' => 'bot@example.org']);
+        self::assertSame(Verdict::Refused, $trapped->judge(), 'Repeated content spares no bot its ban');
+        self::assertCount(1, $this->bans());
     }
 
     /**

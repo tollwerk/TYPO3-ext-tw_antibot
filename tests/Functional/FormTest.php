@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Tollwerk\TwAntibot\Store\BanStore;
+use Tollwerk\TwAntibot\Tests\Support\FailingFinisher;
 use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\StreamFactory;
@@ -143,8 +144,22 @@ final class FormTest extends FunctionalTestCase
             [traverse(page, "uid") == 5]
               page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Plain.form.yaml
               plugin.tx_form.settings.formDefinitionOverrides.plain.renderingOptions.antibot = 1
+            [traverse(page, "uid") == 6]
+              page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Checked.form.yaml
             [end]
             TYPOSCRIPT);
+    }
+
+    /**
+     * Let the finisher of the tests succeed again
+     *
+     * @return void
+     */
+    #[Override]
+    protected function tearDown(): void
+    {
+        FailingFinisher::$fails = false;
+        parent::tearDown();
     }
 
     /**
@@ -460,6 +475,58 @@ final class FormTest extends FunctionalTestCase
         }
 
         self::assertNotNull($this->page($this->submit($without, ['name' => 'Bot']))->querySelector('.AntibotNotice'));
+    }
+
+    /**
+     * The content of a form with several steps is checked on its last step, over the values of all steps
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws LogicException If the fixture cannot be imported
+     */
+    #[Test]
+    public function theContentOfAllStepsIsChecked(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/Stopwords.csv');
+        $second = $this->page($this->submit($this->page($this->visit('/checked')), ['name' => 'Ada']));
+        $refused = $this->page($this->submit($second, ['message' => 'Cheap casinos']));
+
+        self::assertNotNull($refused->querySelector('.AntibotNotice'), 'A stopword on the last step is refused');
+        self::assertCount(1, $this->bans());
+    }
+
+    /**
+     * Content counts as received only once the finishers succeeded, and before a redirect
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function contentCountsOnceTheFinishersSucceeded(): void
+    {
+        FailingFinisher::$fails = true;
+        $second = $this->page($this->submit($this->page($this->visit('/checked')), ['name' => 'Ada']));
+        $failed = $this->submit($second, ['message' => 'Hello']);
+        self::assertSame(200, $failed->getStatusCode());
+        self::assertNull($this->page($failed)->querySelector('.AntibotNotice'));
+
+        FailingFinisher::$fails = false;
+        $second = $this->page($this->submit($this->page($this->visit('/checked')), ['name' => 'Ada']));
+        $sent = $this->submit($second, ['message' => 'Hello']);
+        self::assertSame(303, $sent->getStatusCode(), 'After a failed finisher, the same content goes through');
+
+        $second = $this->page($this->submit($this->page($this->visit('/checked')), ['name' => 'Ada']));
+        $repeated = $this->page($this->submit($second, ['message' => 'Something else']));
+        self::assertStringContainsString(
+            'We have already received this.',
+            $this->text($repeated),
+            'The name from the first step was remembered before the redirect',
+        );
+        self::assertSame([], $this->bans());
     }
 
     /**

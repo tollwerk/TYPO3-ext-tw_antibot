@@ -1,0 +1,8 @@
+# The finisher of the tests, which EXT:form takes from the container with its services
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+    public: false
+
+  Tollwerk\TwAntibot\Tests\Support\FailingFinisher: ~

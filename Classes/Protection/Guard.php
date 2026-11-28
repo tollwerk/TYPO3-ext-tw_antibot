@@ -17,8 +17,10 @@ namespace Tollwerk\TwAntibot\Protection;
 
 use Closure;
 use Doctrine\DBAL\Exception as DBALException;
+use InvalidArgumentException as InvalidBodyException;
 use Jkphl\Antibot\Domain\Contract\ValidationResultInterface;
 use Jkphl\Antibot\Domain\Exceptions\ErrorException;
+use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Infrastructure\Exceptions\ContentValidationException;
 use Jkphl\Antibot\Infrastructure\Exceptions\HmacValidationException;
 use Jkphl\Antibot\Infrastructure\Model\InputElement;
@@ -83,9 +85,17 @@ final class Guard
     private ?string $remembered = null;
 
     /**
+     * Request whose content was judged: this one, or one with all values of a form with several steps
+     *
+     * @var ServerRequestInterface|null
+     */
+    private ?ServerRequestInterface $judged = null;
+
+    /**
      * Constructor
      *
-     * @param Antibot                 $antibot    Checks of jkphl/antibot
+     * @param Antibot                 $antibot    Checks of the protective fields and bans, by jkphl/antibot
+     * @param Antibot|null            $content    Checks of the content; none if the form asks for none
      * @param ServerRequestInterface  $request    Request
      * @param list<string>            $scope      Names the form submits its fields under
      * @param Options                 $options    Checks the form asks for
@@ -99,6 +109,7 @@ final class Guard
      */
     public function __construct(
         private readonly Antibot $antibot,
+        private readonly ?Antibot $content,
         private readonly ServerRequestInterface $request,
         private readonly array $scope,
         private readonly Options $options,
@@ -250,10 +261,57 @@ final class Guard
      *
      * @throws DBALException If the ban cannot be recorded
      * @throws InvalidArgumentException If a field of the form has an invalid name
+     * @throws InvalidBodyException If the values cannot become the body of a request, which arrays always can
+     * @throws RuntimeException If the checks are set up wrongly
      */
     public function judge(): Verdict
     {
-        return $this->verdict ??= $this->decide();
+        if (!$this->verdict instanceof Verdict) {
+            // The checks set up the name of the protective fields, which the content leaves out
+            $this->result();
+            $this->verdict = $this->decide(true, $this->withValues($this->submitted()));
+        }
+
+        return $this->verdict;
+    }
+
+    /**
+     * Judge only the protective fields of the submission, once, and leave its content to judgeContent()
+     *
+     * A form with several steps sends its protective fields with the first step and its content over all steps. Its
+     * first step is judged here, its last one with judgeContent().
+     *
+     * @return Verdict
+     *
+     * @throws DBALException If the ban cannot be recorded
+     * @throws InvalidArgumentException If a field of the form has an invalid name
+     */
+    public function judgeFields(): Verdict
+    {
+        return $this->verdict ??= $this->decide(true, null);
+    }
+
+    /**
+     * Judge only the content of a form, once, over all its values
+     *
+     * The protective fields must have passed before: in this request with judgeFields(), or on the first step of a
+     * form whose later steps can only be reached with a form state that TYPO3 signs after it.
+     *
+     * @param array<array-key, mixed> $values Values of the form by name, within its scope
+     *
+     * @return Verdict The verdict on the fields if they did not pass
+     *
+     * @throws DBALException If the ban cannot be recorded
+     * @throws InvalidArgumentException If a field of the form has an invalid name
+     * @throws InvalidBodyException If the values cannot become the body of a request, which arrays always can
+     */
+    public function judgeContent(array $values): Verdict
+    {
+        if (!$this->judged instanceof ServerRequestInterface && false !== $this->verdict?->isAccepted()) {
+            $this->verdict = $this->decide(false, $this->withValues($values));
+        }
+
+        return $this->verdict ?? Verdict::Accepted;
     }
 
     /**
@@ -275,7 +333,7 @@ final class Guard
      */
     public function remember(): void
     {
-        $fingerprint = $this->duplicates?->getFingerprint($this->request);
+        $fingerprint = $this->duplicates?->getFingerprint($this->judged ?? $this->request);
         if (null === $fingerprint) {
             return;
         }
@@ -300,6 +358,16 @@ final class Guard
     }
 
     /**
+     * Whether the form asks to refuse repeated content, and remember() keeps it
+     *
+     * @return boolean
+     */
+    public function remembersContent(): bool
+    {
+        return $this->duplicates instanceof DuplicateValidator;
+    }
+
+    /**
      * Whether content was remembered in this request
      *
      * @return boolean
@@ -312,12 +380,15 @@ final class Guard
     /**
      * Judge the submission
      *
+     * @param boolean                     $fields  Whether to judge the protective fields
+     * @param ServerRequestInterface|null $content Request whose content to judge after them; none if null
+     *
      * @return Verdict
      *
      * @throws DBALException If the ban cannot be recorded
      * @throws InvalidArgumentException If a field of the form has an invalid name
      */
-    private function decide(): Verdict
+    private function decide(bool $fields, ?ServerRequestInterface $content): Verdict
     {
         if ($this->isBanned()) {
             $this->logger->warning('A banned client sent a form', ['form' => $this->antibot->getPrefix()]);
@@ -334,13 +405,38 @@ final class Guard
             return Verdict::Refused;
         }
 
-        $result = $this->result();
+        $verdict = $fields ? $this->conclude($this->result(), $this->request) : Verdict::Accepted;
+        if (Verdict::Accepted !== $verdict || !$content instanceof ServerRequestInterface) {
+            return $verdict;
+        }
+
+        // Content is judged only once the fields passed: repeated content would otherwise spare a bot its ban
+        $this->judged = $content;
+
+        return $this->content instanceof Antibot
+            ? $this->conclude($this->content->validate($content), $content)
+            : Verdict::Accepted;
+    }
+
+    /**
+     * Verdict on the result of checks, and the ban it earns
+     *
+     * @param ValidationResultInterface $result  Result of the checks
+     * @param ServerRequestInterface    $request Request that was checked, whose values the record of a ban keeps
+     *
+     * @return Verdict
+     *
+     * @throws DBALException If the ban cannot be recorded
+     * @throws InvalidArgumentException If a field of the form has an invalid name
+     */
+    private function conclude(ValidationResultInterface $result, ServerRequestInterface $request): Verdict
+    {
         if ($result->isValid()) {
             return Verdict::Accepted;
         }
 
         $reason = $this->reason($result);
-        $verdict = $this->recoverable($result);
+        $verdict = self::recoverable($result);
         if (Verdict::Refused !== $verdict) {
             $this->logger->info('A submission was sent again', [
                 'form' => $this->antibot->getPrefix(),
@@ -357,7 +453,7 @@ final class Guard
 
         // A submission without the fields may come from a page of another site, sent from the browser of a visitor
         if ($this->options->ban && !$result->isSkipped()) {
-            $this->ban($reason);
+            $this->ban($reason, $request);
         }
 
         return Verdict::Refused;
@@ -433,21 +529,22 @@ final class Guard
      * The record holds what the form sent under its scope, without the values of the fields the options name as secret,
      * such as passwords: an editor needs neither to judge whether a person or a machine sent it.
      *
-     * @param string $reason Reason
+     * @param string                 $reason  Reason
+     * @param ServerRequestInterface $request Request whose values the record keeps
      *
      * @return void
      *
      * @throws DBALException If the ban cannot be recorded
      * @throws InvalidArgumentException If a field of the form has an invalid name
      */
-    private function ban(string $reason): void
+    private function ban(string $reason, ServerRequestInterface $request): void
     {
         $subject = $this->bans->getSubjectKey($this->request, $this->antibot);
         if (null === $subject) {
             return;
         }
 
-        $body = $this->request->getParsedBody();
+        $body = $request->getParsedBody();
         $values = $this->find(\is_array($body) ? $body : [], $this->scope) ?? [];
         foreach ($this->options->secrets as $secret) {
             $values = self::without($values, array_values(new ParameterPath($secret)->getSegments()));
@@ -464,6 +561,65 @@ final class Guard
 
         // The address of the client stays out of the log; the record of the ban has it
         $this->logger->warning('A client was banned', ['form' => $this->antibot->getPrefix(), 'reason' => $reason]);
+    }
+
+    /**
+     * Values the request sends under the scope of the form, without the protective fields
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws RuntimeException If the checks have not run yet
+     */
+    private function submitted(): array
+    {
+        $body = $this->request->getParsedBody();
+        $values = $this->find(\is_array($body) ? $body : [], $this->scope) ?? [];
+        unset($values[$this->antibot->getParameterPrefix()]);
+
+        return $values;
+    }
+
+    /**
+     * The request with values of the form in place of its body
+     *
+     * Values that are neither text nor a list of it, such as uploaded files, are left out: no check of content reads
+     * them.
+     *
+     * @param array<array-key, mixed> $values Values of the form by name, within its scope
+     *
+     * @return ServerRequestInterface
+     *
+     * @throws InvalidBodyException If the values cannot become the body of a request, which arrays always can
+     */
+    private function withValues(array $values): ServerRequestInterface
+    {
+        $body = self::texts($values);
+        foreach (array_reverse($this->scope) as $name) {
+            $body = [$name => $body];
+        }
+
+        return $this->request->withParsedBody($body)->withQueryParams([]);
+    }
+
+    /**
+     * Text values, also nested, without anything else
+     *
+     * @param array<array-key, mixed> $values Values
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function texts(array $values): array
+    {
+        $texts = [];
+        foreach ($values as $name => $value) {
+            if (\is_array($value)) {
+                $texts[$name] = self::texts($value);
+            } elseif (\is_scalar($value)) {
+                $texts[$name] = (string) $value;
+            }
+        }
+
+        return $texts;
     }
 
     /**

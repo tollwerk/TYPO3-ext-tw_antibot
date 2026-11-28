@@ -6,3 +6,9 @@ priority: 60
 persistenceManager:
   allowedExtensionPaths:
     10: 'EXT:tw_antibot_test/Resources/Private/Forms/'
+
+prototypes:
+  standard:
+    finishersDefinition:
+      TestFailing:
+        implementationClassName: 'Tollwerk\TwAntibot\Tests\Support\FailingFinisher'

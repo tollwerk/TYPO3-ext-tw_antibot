@@ -143,6 +143,23 @@ final readonly class Options
     ) {}
 
     /**
+     * Whether the form asks for a check of its content
+     *
+     * @return boolean
+     */
+    public function checksContent(): bool
+    {
+        return [] !== [
+            ...$this->plausibility,
+            ...$this->links,
+            ...$this->equality,
+            ...$this->expected,
+            ...$this->duplicates,
+            ...$this->stopwords,
+        ];
+    }
+
+    /**
      * Options from the rendering option of a form, on top of the settings of a site
      *
      * @param array<array-key, mixed> $options  Options of the form

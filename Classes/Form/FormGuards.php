@@ -185,6 +185,25 @@ final readonly class FormGuards
     }
 
     /**
+     * Namespace the plugin submits under
+     *
+     * @param ServerRequestInterface $request Request of the plugin
+     *
+     * @return string
+     */
+    public function namespace(ServerRequestInterface $request): string
+    {
+        if (!$request instanceof RequestInterface) {
+            return 'tx_form_formframework';
+        }
+
+        return $this->extensionService->getPluginNamespace(
+            $request->getControllerExtensionName(),
+            $request->getPluginName(),
+        );
+    }
+
+    /**
      * Identifiers of the elements of a form whose values the record of a ban leaves out, such as passwords
      *
      * @param FormDefinition $form Form
@@ -203,24 +222,5 @@ final readonly class FormGuards
         }
 
         return $secrets;
-    }
-
-    /**
-     * Namespace the plugin submits under
-     *
-     * @param ServerRequestInterface $request Request of the plugin
-     *
-     * @return string
-     */
-    private function namespace(ServerRequestInterface $request): string
-    {
-        if (!$request instanceof RequestInterface) {
-            return 'tx_form_formframework';
-        }
-
-        return $this->extensionService->getPluginNamespace(
-            $request->getControllerExtensionName(),
-            $request->getPluginName(),
-        );
     }
 }
