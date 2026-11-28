@@ -18,6 +18,7 @@ namespace Tollwerk\TwAntibot\Form;
 use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
+use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Protection\Guard;
 use Tollwerk\TwAntibot\Protection\GuardFactory;
 use TYPO3\CMS\Extbase\Mvc\RequestInterface;
@@ -69,18 +70,24 @@ final readonly class FormGuards
     /**
      * Guard of a form
      *
+     * A form asks with the rendering option "antibot": a map of options, or yes as YAML or TypoScript write it, such as
+     * true, 1 or "1".
+     *
      * @param FormDefinition   $form    Form
      * @param RequestInterface $request Request of the plugin that renders the form
      *
      * @return Guard|null Null if the form does not ask for protection
      *
      * @throws InvalidArgumentException If a field of the form has an invalid name
+     * @throws InvalidOptionException If an option is unknown or in a shape that cannot be read
      * @throws RuntimeException If the checks are set up twice
      */
     public function guard(FormDefinition $form, RequestInterface $request): ?Guard
     {
         $option = $form->getRenderingOptions()[self::OPTION] ?? null;
-        if (!\is_array($option) && true !== $option) {
+        $asks = \is_array($option)
+            || (\is_scalar($option) && true === filter_var($option, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE));
+        if (!$asks) {
             return null;
         }
 

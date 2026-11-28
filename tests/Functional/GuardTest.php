@@ -69,11 +69,11 @@ final class GuardTest extends FunctionalTestCase
     private const string CLIENT = '203.0.113.7';
 
     /**
-     * Checks of the form in the tests: no waiting, and the fields "name" and "message"
+     * Checks of the form in the tests: the shortest times jkphl/antibot allows, which the tests wait for
      *
      * @var array<string, mixed>
      */
-    private const array OPTIONS = ['times' => ['minimum' => 0, 'followup' => 0]];
+    private const array OPTIONS = ['times' => ['minimum' => 3, 'followup' => 1]];
 
     /**
      * Extensions under test
@@ -328,6 +328,32 @@ final class GuardTest extends FunctionalTestCase
     }
 
     /**
+     * Invalid options fall back to their defaults and are logged once per form; a misspelt method no longer breaks it
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function invalidOptionsAreLoggedAndReplaced(): void
+    {
+        $logger = new CollectingLogger();
+        $options = ['methods' => 'GET - POST ', 'times' => ['minimum' => 0, 'maximum' => 7200]];
+        $guard = $this->factory($logger)->create($this->request('GET'), 'contact', $options, ['tx_test']);
+
+        self::assertNotSame([], $guard->fields());
+        self::assertSame(['warning'], array_column($logger->records, 'level'));
+        $problems = $logger->records[0]['context']['problems'] ?? null;
+        self::assertIsArray($problems);
+        self::assertCount(2, $problems, 'The methods are trimmed; the times are bounded');
+        self::assertSame(Verdict::Accepted, $this->submit(['message' => 'Hi'], ['methods' => 'GET - POST'])->judge());
+    }
+
+    /**
      * A filled honeypot is refused; a form that does not ban leaves the client alone
      *
      * @return void
@@ -407,6 +433,11 @@ final class GuardTest extends FunctionalTestCase
                 ['parameterSet' => ['expected' => ['name', 'message'], 'requireComplete' => true]],
                 ['name' => 'Ada'],
                 ['name' => 'Ada', 'message' => 'Hello'],
+            ],
+            'nested parameterSet' => [
+                ['parameterSet' => ['expected' => ['name', 'address[city]'], 'requireComplete' => true]],
+                ['name' => 'Ada', 'address[street]' => 'Main'],
+                ['name' => 'Ada', 'address[city]' => 'Nuremberg'],
             ],
         ];
 

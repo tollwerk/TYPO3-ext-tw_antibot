@@ -36,15 +36,17 @@ Es zählt nur eine Session, die die Person mitbringt. Für einen anonymen Besuch
 | `twAntibot.contact` | leer | Mailadresse im Hinweis; leer für `twBase.mail.contact`, ohne beide fehlt der Absatz dazu |
 | `twAntibot.ban` | `true` | ob eine Ablehnung den Client sperrt |
 | `twAntibot.banPeriod` | `2592000` | Sekunden, die eine Sperre dauert; `0` bis jemand sie aufhebt |
-| `twAntibot.methods` | `GET-POST` | Methoden, mit denen ein Formular geladen und gesendet wird; leer für jede |
-| `twAntibot.duplicateLifetime` | `86400` | Sekunden, die der Inhalt einer angenommenen Einsendung im Gedächtnis bleibt |
-| `twAntibot.time.minimum` | `3` | Sekunden, die ein Formular offen sein muss, bevor es gesendet werden darf |
-| `twAntibot.time.maximum` | `3600` | Sekunden, die ein Formular gültig bleibt |
-| `twAntibot.time.followup` | `1` | Sekunden bis zum nächsten Senden nach einem Fehler |
+| `twAntibot.methods` | `GET-POST` | Methoden, mit denen ein Formular geladen und gesendet wird, `GET` oder `POST`; leer für jede |
+| `twAntibot.duplicateLifetime` | `86400` | Sekunden, die der Inhalt einer angenommenen Einsendung im Gedächtnis bleibt, mindestens 60 |
+| `twAntibot.time.minimum` | `3` | Sekunden, die ein Formular offen sein muss, bevor es gesendet werden darf, mindestens 3 |
+| `twAntibot.time.maximum` | `3600` | Sekunden, die ein Formular gültig bleibt, höchstens 3600 |
+| `twAntibot.time.followup` | `1` | Sekunden bis zum nächsten Senden nach einem Fehler, mindestens 1 |
+
+Eine ungültige Einstellung, etwa eine Zahl, die keine ganze ist, oder eine negative Dauer, gilt nicht: An ihre Stelle tritt die Vorgabe. Eine Zeit außerhalb der Grenzen, die jkphl/antibot einhalten kann, wird auf die Grenze gesetzt. Beides schreibt der Wächter jedes Formulars als Warnung ins Log.
 
 ## Ein Formular von EXT:form schützen
 
-Kein Formular ist geschützt, bis es danach fragt, und jede Prüfung des Inhalts wird einzeln eingeschaltet: Eine Heuristik, die niemand gewählt hat, kann niemand verantworten. Ein Formular fragt mit der Rendering-Option `antibot`; `true` gibt ihm die Honeypots und die Einstellungen der Site.
+Kein Formular ist geschützt, bis es danach fragt, und jede Prüfung des Inhalts wird einzeln eingeschaltet: Eine Heuristik, die niemand gewählt hat, kann niemand verantworten. Ein Formular fragt mit der Rendering-Option `antibot`; `true` gibt ihm die Honeypots und die Einstellungen der Site, ebenso `1` oder `"1"`, wie TypoScript es schreibt, etwa in `plugin.tx_form.settings.formDefinitionOverrides.<Formular>.renderingOptions.antibot = 1`.
 
 ```yaml
 renderingOptions:
@@ -74,6 +76,8 @@ renderingOptions:
 | `methods`, `times`, `ban` | wie die Einstellungen der Site, für dieses Formular; `times: false` prüft keine Zeiten |
 | `session` | `false` lässt die Session aus den Namen der Felder, für ein Formular, das beurteilt wird, bevor TYPO3 die Session kennt, etwa eine Anmeldung in einer Middleware |
 | `secrets` | Felder, deren Werte eine Sperre nicht speichert, etwa Passwörter; der Adapter nennt die Elemente vom Typ `Password` und `AdvancedPassword` selbst |
+
+Ein unbekannter Schlüssel und eine Prüfung in anderer Form, etwa `links: [message]` statt `links: {parameters: [message]}`, werfen eine `InvalidOptionException`: Ein Tippfehler wie `stopword` schaltete sonst die Prüfung ohne ein Wort ab. Ein ungültiger Wert, etwa eine Grenze, die keine ganze Zahl ist, gilt nicht und steht im Log, wie bei den Einstellungen der Site; eine leere Grenze lehnte sonst jede Einsendung ab. `0` bedeutet, was es sagt: `links: {maximum: 0}` erlaubt keinen Link. `times`, `session` und `ban` nehmen auch `0` und `1`; nur ein ausdrückliches Nein schaltet ab. Namen in `parameterSet.expected` dürfen verschachtelt sein wie überall, etwa `address[city]`; ein Name wie `address` deckt alles darunter ab.
 
 Der Adapter hört auf zwei Events von EXT:form. Beim Rendern der ersten Seite fügt er das Element `AntibotFields` mit den Schutzfeldern hinzu; bei einer Sperre oder einer Ablehnung rendert er statt des Formulars die Vorlage `AntibotBlocked`. Bevor EXT:form die erste Seite eines Formulars verarbeitet, beurteilt er die Einsendung und schickt eine abgelehnte auf ihre Seite zurück, ohne dass ein Finisher läuft. Eine Einsendung, die EXT:form gar nicht verarbeitet, etwa an die gecachte Ansicht eines Plugins, beurteilt er nicht. Die späteren Seiten eines Formulars mit mehreren Schritten tragen keine Schutzfelder. Wer den Hinweis anders formulieren will, legt eine eigene `AntibotBlocked.fluid.html` in einen Pfad mit höherem Index.
 

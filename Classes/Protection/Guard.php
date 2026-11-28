@@ -18,6 +18,8 @@ namespace Tollwerk\TwAntibot\Protection;
 use Closure;
 use Doctrine\DBAL\Exception as DBALException;
 use Jkphl\Antibot\Domain\Contract\ValidationResultInterface;
+use Jkphl\Antibot\Domain\Exceptions\ErrorException;
+use Jkphl\Antibot\Infrastructure\Exceptions\ContentValidationException;
 use Jkphl\Antibot\Infrastructure\Model\InputElement;
 use Jkphl\Antibot\Infrastructure\Model\ParameterPath;
 use Jkphl\Antibot\Ports\Antibot;
@@ -311,11 +313,27 @@ final class Guard
 
         // Content sent before may come from a person who sent a form twice, and earns no ban; a submission without the
         // fields may come from a page of another site that sent it from the browser of a visitor
-        if ($this->options->ban && !$result->isBlacklisted() && !$result->isSkipped()) {
+        if ($this->options->ban && !$this->isRepetition($result) && !$result->isSkipped()) {
             $this->ban($reason);
         }
 
         return Verdict::Refused;
+    }
+
+    /**
+     * Whether the content of a submission was accepted before
+     *
+     * @param ValidationResultInterface $result Result of the checks
+     *
+     * @return boolean
+     */
+    private function isRepetition(ValidationResultInterface $result): bool
+    {
+        return array_any(
+            $result->getErrors(),
+            static fn(ErrorException $error): bool => $error instanceof ContentValidationException
+                && ContentValidationException::REPEATED_CONTENT === $error->getCode(),
+        );
     }
 
     /**

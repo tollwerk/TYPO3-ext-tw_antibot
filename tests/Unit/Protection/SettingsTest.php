@@ -43,7 +43,8 @@ final class SettingsTest extends UnitTestCase
     {
         self::assertEquals(new Settings(), Settings::fromSite(null));
         self::assertSame(2592000, Settings::fromSite(null)->banPeriod);
-        self::assertSame(3.0, Settings::fromSite(null)->minimum);
+        self::assertSame(3, Settings::fromSite(null)->minimum);
+        self::assertSame([], Settings::fromSite(null)->problems);
     }
 
     /**
@@ -59,10 +60,10 @@ final class SettingsTest extends UnitTestCase
                 'storage' => 7,
                 'contact' => ' antibot@example.org ',
                 'ban' => false,
-                'banPeriod' => -5,
-                'methods' => 'POST',
+                'banPeriod' => 0,
+                'methods' => 'post',
                 'duplicateLifetime' => 600,
-                'time' => ['minimum' => 2, 'maximum' => 900, 'followup' => 0],
+                'time' => ['minimum' => 4, 'maximum' => 900, 'followup' => 2],
             ],
             'twBase' => ['mail' => ['contact' => 'hello@example.org']],
         ]));
@@ -70,12 +71,36 @@ final class SettingsTest extends UnitTestCase
         self::assertSame(7, $settings->storage);
         self::assertSame('antibot@example.org', $settings->contact);
         self::assertFalse($settings->ban);
-        self::assertSame(0, $settings->banPeriod, 'A negative period means a ban until somebody lifts it');
+        self::assertSame(0, $settings->banPeriod, 'A period of 0 means a ban until somebody lifts it');
         self::assertSame('POST', $settings->methods);
         self::assertSame(600, $settings->duplicateLifetime);
-        self::assertSame(2.0, $settings->minimum);
-        self::assertSame(900.0, $settings->maximum);
-        self::assertSame(0.0, $settings->followup);
+        self::assertSame([4, 2, 900], [$settings->minimum, $settings->followup, $settings->maximum]);
+        self::assertSame([], $settings->problems);
+    }
+
+    /**
+     * Invalid settings fall back to their defaults, times out of the bounds of jkphl/antibot to the bounds, and both
+     * are named
+     *
+     * @return void
+     */
+    #[Test]
+    public function invalidSettingsFallBackAndAreNamed(): void
+    {
+        $settings = Settings::fromSite($this->site([
+            'twAntibot' => [
+                'banPeriod' => -5,
+                'methods' => 'GET - PUT',
+                'duplicateLifetime' => 5,
+                'time' => ['minimum' => 1, 'maximum' => 0, 'followup' => 0],
+            ],
+        ]));
+
+        self::assertSame(2592000, $settings->banPeriod);
+        self::assertSame('GET-POST', $settings->methods);
+        self::assertSame(86400, $settings->duplicateLifetime);
+        self::assertSame([3, 1, 3], [$settings->minimum, $settings->followup, $settings->maximum]);
+        self::assertCount(7, $settings->problems);
     }
 
     /**

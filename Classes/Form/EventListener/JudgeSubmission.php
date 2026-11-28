@@ -18,6 +18,7 @@ namespace Tollwerk\TwAntibot\Form\EventListener;
 use Doctrine\DBAL\Exception as DBALException;
 use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
+use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Form\FormGuards;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
 use TYPO3\CMS\Form\Event\AfterCurrentPageIsResolvedEvent;
@@ -64,6 +65,7 @@ final readonly class JudgeSubmission
      * @throws FormException If the form has no first step
      * @throws DBALException If a ban cannot be recorded
      * @throws InvalidArgumentException If a field of the form has an invalid name
+     * @throws InvalidOptionException If an option of the form is unknown or in a shape that cannot be read
      * @throws RuntimeException If the checks are set up twice
      */
     public function __invoke(AfterCurrentPageIsResolvedEvent $event): void

@@ -17,6 +17,7 @@ namespace Tollwerk\TwAntibot\Form\EventListener;
 
 use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
+use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Form\FormGuards;
 use Tollwerk\TwAntibot\Protection\Guard;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
@@ -75,6 +76,7 @@ final readonly class RenderProtection
      * @throws TypeDefinitionNotFoundException If the configuration of EXT:form lacks the element
      * @throws TypeDefinitionNotValidException If the element is configured wrongly
      * @throws InvalidArgumentException If a field of the form has an invalid name
+     * @throws InvalidOptionException If an option of the form is unknown or in a shape that cannot be read
      * @throws RuntimeException If the checks are set up twice
      */
     public function __invoke(BeforeRenderableIsRenderedEvent $event): void

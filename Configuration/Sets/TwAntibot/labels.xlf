@@ -40,31 +40,31 @@
                 <source>Order of request methods</source>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.methods" resname="settings.description.twAntibot.methods">
-                <source>Methods a form is first loaded and then sent with, such as GET-POST; empty for any</source>
+                <source>Methods a form is first loaded and then sent with, GET or POST, such as GET-POST; empty for any</source>
             </trans-unit>
             <trans-unit id="settings.twAntibot.duplicateLifetime" resname="settings.twAntibot.duplicateLifetime">
                 <source>Memory for content</source>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.duplicateLifetime" resname="settings.description.twAntibot.duplicateLifetime">
-                <source>Seconds the content of an accepted submission is remembered, in forms that refuse repeated content</source>
+                <source>Seconds the content of an accepted submission is remembered, in forms that refuse repeated content; at least 60</source>
             </trans-unit>
             <trans-unit id="settings.twAntibot.time.minimum" resname="settings.twAntibot.time.minimum">
                 <source>Shortest time</source>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.time.minimum" resname="settings.description.twAntibot.time.minimum">
-                <source>Seconds a form must be open before it may be sent</source>
+                <source>Seconds a form must be open before it may be sent; at least 3</source>
             </trans-unit>
             <trans-unit id="settings.twAntibot.time.maximum" resname="settings.twAntibot.time.maximum">
                 <source>Longest time</source>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.time.maximum" resname="settings.description.twAntibot.time.maximum">
-                <source>Seconds a form stays valid</source>
+                <source>Seconds a form stays valid; at most 3600</source>
             </trans-unit>
             <trans-unit id="settings.twAntibot.time.followup" resname="settings.twAntibot.time.followup">
                 <source>Time for a second attempt</source>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.time.followup" resname="settings.description.twAntibot.time.followup">
-                <source>Seconds a form must be open again before it may be sent after an error</source>
+                <source>Seconds a form must be open again before it may be sent after an error; at least 1</source>
             </trans-unit>
         </body>
     </file>

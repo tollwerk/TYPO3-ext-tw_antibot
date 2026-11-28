@@ -140,6 +140,9 @@ final class FormTest extends FunctionalTestCase
               page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Steps.form.yaml
             [traverse(page, "uid") == 3]
               page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Plain.form.yaml
+            [traverse(page, "uid") == 5]
+              page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Plain.form.yaml
+              plugin.tx_form.settings.formDefinitionOverrides.plain.renderingOptions.antibot = 1
             [end]
             TYPOSCRIPT);
     }
@@ -192,6 +195,21 @@ final class FormTest extends FunctionalTestCase
         self::assertFalse($response->hasHeader('Expires'));
         $answer = $this->page($this->submit($page, ['message' => 'Hi']));
         self::assertStringContainsString('Thank you anyway', $this->text($answer));
+    }
+
+    /**
+     * TypoScript switches the protection on with "1", as it writes every value as a string
+     *
+     * @return void
+     *
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function typoScriptSwitchesTheProtectionOn(): void
+    {
+        $page = $this->page($this->visit('/switched-on'));
+
+        self::assertCount(1, $page->querySelectorAll('form .AntibotFields'));
     }
 
     /**

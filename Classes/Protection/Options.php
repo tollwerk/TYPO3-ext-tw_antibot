@@ -15,6 +15,8 @@ declare(strict_types=1);
 
 namespace Tollwerk\TwAntibot\Protection;
 
+use Tollwerk\TwAntibot\Exception\InvalidOptionException;
+
 /**
  * Checks a form asks for, on top of the settings of the site
  *
@@ -32,7 +34,12 @@ namespace Tollwerk\TwAntibot\Protection;
  * - methods: order of request methods, such as "GET-POST"
  * - times: {minimum, maximum, followup} in seconds
  * - ban: whether a refused submission bans the client
+ * - session: whether the names of the fields depend on the session
  * - secrets: fields whose values the record of a ban leaves out, such as passwords
+ *
+ * An unknown key, or a check in a shape other than the one above, throws: a misspelt check would otherwise be off
+ * without a word. An invalid value, such as a limit that is no whole number, falls back to its default and is named in
+ * the problems, which the factory of the guards logs.
  *
  * @phpstan-type Plausibility array<string, array<string, integer>>
  *
@@ -60,6 +67,33 @@ final readonly class Options
     private const array PLAUSIBILITY = ['minWords', 'maxWords', 'minLength', 'maxLength'];
 
     /**
+     * Keys of the options, and of the checks that take a map those of the map
+     *
+     * @var array<string, list<string>>
+     */
+    private const array KEYS = [
+        'honeypots' => [],
+        'plausibility' => [],
+        'links' => ['parameters', 'maximum'],
+        'equality' => ['parameters', 'tolerance'],
+        'parameterSet' => ['expected', 'tolerateUnexpected', 'requireComplete'],
+        'duplicates' => ['parameters', 'lifetime'],
+        'stopwords' => ['parameters'],
+        'methods' => [],
+        'times' => ['minimum', 'maximum', 'followup'],
+        'ban' => [],
+        'session' => [],
+        'secrets' => [],
+    ];
+
+    /**
+     * Checks that take a map
+     *
+     * @var list<string>
+     */
+    private const array MAPS = ['links', 'equality', 'parameterSet', 'duplicates', 'stopwords'];
+
+    /**
      * Constructor
      *
      * @param array<string, string> $honeypots          Honeypots, as name => type
@@ -75,13 +109,14 @@ final readonly class Options
      * @param integer               $duplicateLifetime  Seconds an accepted submission is remembered
      * @param list<string>          $stopwords          Fields that must not carry a stopword
      * @param string                $methods            Order of request methods, such as "GET-POST"; any if empty
-     * @param float                 $minimum            Seconds before a form may come back
-     * @param float                 $maximum            Seconds a form stays valid
-     * @param float                 $followup           Seconds before a form may come back again
+     * @param integer               $minimum            Seconds before a form may come back
+     * @param integer               $maximum            Seconds a form stays valid
+     * @param integer               $followup           Seconds before a form may come back again
      * @param boolean               $ban                Whether a refused submission bans the client
      * @param boolean               $timing             Whether the times are checked
      * @param boolean               $session            Whether the names of the fields depend on the session
      * @param list<string>          $secrets            Fields whose values the record of a ban leaves out
+     * @param list<string>          $problems           Invalid options and settings, replaced by their defaults
      */
     public function __construct(
         public array $honeypots = self::HONEYPOTS,
@@ -97,13 +132,14 @@ final readonly class Options
         public int $duplicateLifetime = 86400,
         public array $stopwords = [],
         public string $methods = 'GET-POST',
-        public float $minimum = 3,
-        public float $maximum = 3600,
-        public float $followup = 1,
+        public int $minimum = 3,
+        public int $maximum = 3600,
+        public int $followup = 1,
         public bool $ban = true,
         public bool $timing = true,
         public bool $session = true,
         public array $secrets = [],
+        public array $problems = [],
     ) {}
 
     /**
@@ -113,47 +149,124 @@ final readonly class Options
      * @param Settings                $settings Settings of the site
      *
      * @return self
+     *
+     * @throws InvalidOptionException If an option is unknown or in a shape that cannot be read
      */
     public static function fromArray(array $options, Settings $settings): self
     {
+        self::assertShape($options);
+        $checked = new OptionValues();
         $links = self::map($options['links'] ?? null);
         $equality = self::map($options['equality'] ?? null);
         $set = self::map($options['parameterSet'] ?? null);
         $duplicates = self::map($options['duplicates'] ?? null);
+        $timing = !\is_array($options['times'] ?? null)
+            ? $checked->flag($options['times'] ?? null, true, 'times')
+            : true;
         $times = self::map($options['times'] ?? null);
+        [$minimum, $followup, $maximum] = $checked->times(
+            [$times['minimum'] ?? null, $times['followup'] ?? null, $times['maximum'] ?? null],
+            [$settings->minimum, $settings->followup, $settings->maximum],
+            'times',
+        );
 
         return new self(
-            honeypots: \array_key_exists('honeypots', $options)
-                ? self::strings($options['honeypots'])
-                : self::HONEYPOTS,
-            plausibility: self::plausibility($options['plausibility'] ?? null),
+            honeypots: self::honeypots($options['honeypots'] ?? null, $checked),
+            plausibility: self::plausibility($options['plausibility'] ?? null, $checked),
             links: self::names($links['parameters'] ?? null),
-            linkMaximum: self::integer($links['maximum'] ?? null, 1),
+            linkMaximum: $checked->integer($links['maximum'] ?? null, 1, 0, 'links.maximum'),
             equality: self::names($equality['parameters'] ?? null),
-            equalityTolerance: self::integer($equality['tolerance'] ?? null, 1),
+            equalityTolerance: $checked->integer($equality['tolerance'] ?? null, 1, 1, 'equality.tolerance'),
             expected: self::names($set['expected'] ?? null),
-            tolerateUnexpected: (bool) ($set['tolerateUnexpected'] ?? false),
-            requireComplete: (bool) ($set['requireComplete'] ?? false),
+            tolerateUnexpected: $checked->flag(
+                $set['tolerateUnexpected'] ?? null,
+                false,
+                'parameterSet.tolerateUnexpected',
+            ),
+            requireComplete: $checked->flag($set['requireComplete'] ?? null, false, 'parameterSet.requireComplete'),
             duplicates: self::names($duplicates['parameters'] ?? null),
-            duplicateLifetime: max(60, self::integer($duplicates['lifetime'] ?? null, $settings->duplicateLifetime)),
+            duplicateLifetime: $checked->integer(
+                $duplicates['lifetime'] ?? null,
+                $settings->duplicateLifetime,
+                60,
+                'duplicates.lifetime',
+            ),
             stopwords: self::names(self::map($options['stopwords'] ?? null)['parameters'] ?? null),
-            methods: \is_string($options['methods'] ?? null) ? $options['methods'] : $settings->methods,
-            minimum: self::number($times['minimum'] ?? null, $settings->minimum),
-            maximum: self::number($times['maximum'] ?? null, $settings->maximum),
-            followup: self::number($times['followup'] ?? null, $settings->followup),
-            ban: (bool) ($options['ban'] ?? $settings->ban),
-            timing: false !== ($options['times'] ?? null),
-            session: false !== ($options['session'] ?? null),
+            methods: $checked->methods($options['methods'] ?? null, $settings->methods, 'methods'),
+            minimum: $minimum,
+            maximum: $maximum,
+            followup: $followup,
+            ban: $checked->flag($options['ban'] ?? null, $settings->ban, 'ban'),
+            timing: $timing,
+            session: $checked->flag($options['session'] ?? null, true, 'session'),
             secrets: self::names($options['secrets'] ?? null),
+            problems: [...$settings->problems, ...$checked->problems()],
         );
     }
 
     /**
-     * An array with string keys, or an empty one
+     * Assert that the options are known and the checks in their shape
+     *
+     * @param array<array-key, mixed> $options Options of the form
+     *
+     * @return void
+     *
+     * @throws InvalidOptionException If an option is unknown or in a shape that cannot be read
+     */
+    private static function assertShape(array $options): void
+    {
+        foreach ($options as $key => $value) {
+            $keys = self::KEYS[$key] ?? null;
+            if (null === $keys) {
+                throw new InvalidOptionException(
+                    \sprintf('The option "%s" is unknown; known are %s', $key, implode(', ', array_keys(self::KEYS))),
+                    1795880881,
+                );
+            }
+
+            if (!\in_array($key, self::MAPS, true) && !\is_array($value)) {
+                continue;
+            }
+
+            self::assertMap((string) $key, $value, $keys);
+        }
+    }
+
+    /**
+     * Assert that an option is a map with known keys
+     *
+     * @param string       $key   Option
+     * @param mixed        $value Value
+     * @param list<string> $keys  Keys the map may have; any if empty
+     *
+     * @return void
+     *
+     * @throws InvalidOptionException If the option is no map, or has an unknown key
+     */
+    private static function assertMap(string $key, mixed $value, array $keys): void
+    {
+        $list = \is_array($value) && [] !== $value && array_is_list($value);
+        if (!\is_array($value) || ($list && $key !== 'secrets')) {
+            throw new InvalidOptionException(\sprintf('The option "%s" takes a map of names', $key), 1795880882);
+        }
+
+        $unknown = [] === $keys ? [] : array_diff(array_map(strval(...), array_keys($value)), $keys);
+        if ([] !== $unknown) {
+            throw new InvalidOptionException(\sprintf(
+                'The option "%s" knows no "%s"; it knows %s',
+                $key,
+                implode('", "', $unknown),
+                implode(', ', $keys),
+            ), 1795880883);
+        }
+    }
+
+    /**
+     * Value as an array
      *
      * @param mixed $value Value
      *
-     * @return array<array-key, mixed>
+     * @return array<array-key, mixed> Empty if the value is no array
      */
     private static function map(mixed $value): array
     {
@@ -161,32 +274,39 @@ final readonly class Options
     }
 
     /**
-     * Strings by name
+     * Honeypots as name => type
      *
-     * @param mixed $value Value
+     * @param mixed        $value   Value; the default honeypots if null, none if false
+     * @param OptionValues $checked Problems found
      *
      * @return array<string, string>
      */
-    private static function strings(mixed $value): array
+    private static function honeypots(mixed $value, OptionValues $checked): array
     {
-        $strings = [];
-        foreach (self::map($value) as $name => $type) {
-            if (!\is_string($type) || '' === $type) {
+        if (!\is_array($value)) {
+            return $checked->flag($value, true, 'honeypots') ? self::HONEYPOTS : [];
+        }
+
+        $honeypots = [];
+        foreach ($value as $name => $type) {
+            if (!\is_string($type) || '' === trim($type)) {
+                $checked->problem(\sprintf('honeypots.%s has no type such as "email", it is left out', $name));
+
                 continue;
             }
 
-            $strings[(string) $name] = $type;
+            $honeypots[(string) $name] = trim($type);
         }
 
-        return $strings;
+        return $honeypots;
     }
 
     /**
-     * Field names
+     * Names of fields
      *
-     * @param mixed $value A list of names, or one name
+     * @param mixed $value One name or a list of them
      *
-     * @return list<string>
+     * @return list<string> Trimmed, without empty ones
      */
     private static function names(mixed $value): array
     {
@@ -199,20 +319,27 @@ final readonly class Options
     }
 
     /**
-     * Rules of plausibility per field
+     * Word and character counts per field
      *
-     * @param mixed $value Value
+     * @param mixed        $value   Value, as field => rule => limit
+     * @param OptionValues $checked Problems found
      *
      * @return Plausibility
+     *
+     * @throws InvalidOptionException If a field has no map of rules, or a rule is unknown
      */
-    private static function plausibility(mixed $value): array
+    private static function plausibility(mixed $value, OptionValues $checked): array
     {
         $plausibility = [];
         foreach (self::map($value) as $field => $rules) {
-            $limits = array_map(
-                static fn(mixed $limit): int => self::integer($limit, 0),
-                array_intersect_key(self::map($rules), array_flip(self::PLAUSIBILITY)),
-            );
+            if (!\is_array($rules) || array_is_list($rules) && [] !== $rules) {
+                throw new InvalidOptionException(
+                    \sprintf('The field "%s" of "plausibility" takes a map of rules', $field),
+                    1795880884,
+                );
+            }
+
+            $limits = self::limits((string) $field, $rules, $checked);
             if ([] === $limits) {
                 continue;
             }
@@ -224,28 +351,51 @@ final readonly class Options
     }
 
     /**
-     * An integer, or a default
+     * Limits of the plausibility of a field
      *
-     * @param mixed   $value   Value
-     * @param integer $default Default
+     * @param string                  $field   Field
+     * @param array<array-key, mixed> $rules   Rules, as rule => limit
+     * @param OptionValues            $checked Problems found
      *
-     * @return integer
+     * @return array<string, integer> Limits that are whole numbers of 0 or more, without a minimum above its maximum
+     *
+     * @throws InvalidOptionException If a rule is unknown
      */
-    private static function integer(mixed $value, int $default): int
+    private static function limits(string $field, array $rules, OptionValues $checked): array
     {
-        return is_numeric($value) ? (int) $value : $default;
-    }
+        $limits = [];
+        foreach ($rules as $rule => $limit) {
+            if (!\in_array($rule, self::PLAUSIBILITY, true)) {
+                throw new InvalidOptionException(\sprintf(
+                    'The rule "%s" of "plausibility" is unknown; known are %s',
+                    $rule,
+                    implode(', ', self::PLAUSIBILITY),
+                ), 1795880885);
+            }
 
-    /**
-     * A number, or a default
-     *
-     * @param mixed $value   Value
-     * @param float $default Default
-     *
-     * @return float
-     */
-    private static function number(mixed $value, float $default): float
-    {
-        return is_numeric($value) ? (float) $value : $default;
+            $integer = OptionValues::toInteger($limit);
+            if (null === $integer || $integer < 0) {
+                $checked->problem(\sprintf(
+                    'plausibility.%s.%s is no whole number of 0 or more, it is left out',
+                    $field,
+                    $rule,
+                ));
+
+                continue;
+            }
+
+            $limits[$rule] = $integer;
+        }
+
+        foreach ([['minWords', 'maxWords'], ['minLength', 'maxLength']] as [$min, $max]) {
+            if (!isset($limits[$min], $limits[$max]) || $limits[$min] <= $limits[$max]) {
+                continue;
+            }
+
+            $checked->problem(\sprintf('plausibility.%s.%s exceeds %s, both are left out', $field, $min, $max));
+            unset($limits[$min], $limits[$max]);
+        }
+
+        return $limits;
     }
 }

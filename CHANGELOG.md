@@ -29,6 +29,11 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - Logs nennen weder die Adresse eines Clients noch die Session; die Meldungen der Bibliothek zum Debuggen entfallen.
 - Die Einstellungen der Site sind in `labels.xlf` beschriftet, auch auf Deutsch.
 - Der Hinweis maskiert die Kontaktadresse in Link und Linktext; eine Adresse mit Anführungszeichen oder spitzen Klammern zerbrach das Markup.
+- Verlangt jkphl/antibot 3.0.
+- Unbekannte Optionen und Prüfungen in anderer Form werfen eine `InvalidOptionException`, statt die Prüfung still abzuschalten. Ungültige Werte von Optionen und Einstellungen gelten nicht, Zeiten außerhalb von 3 bis 3600 Sekunden werden auf die Grenze gesetzt, und beides steht als Warnung im Log; eine leere Grenze lehnte jede Einsendung ab, `time.maximum: 0` sperrte alle. Eine negative `banPeriod` gilt nicht mehr als unbegrenzt.
+- `antibot: 1` und `"1"`, wie TypoScript schreibt, schützen ein Formular; vorher blieb es still ungeschützt. `times`, `session` und `ban` nehmen ebenso `0` und `1`.
+- Leerzeichen in `methods` wie `GET - POST` brechen das Formular nicht mehr ab, und ein ungültiger Wert gilt nicht.
+- Verschachtelte Namen in `parameterSet.expected` wie `address[city]` lehnen nicht mehr jede Einsendung ab.
 
 ### Entfernt
 

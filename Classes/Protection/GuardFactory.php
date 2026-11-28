@@ -31,6 +31,7 @@ use Jkphl\Antibot\Ports\Validators\ParameterStopwordValidator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
+use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Store\BanStore;
 use Tollwerk\TwAntibot\Store\CacheStore;
 use Tollwerk\TwAntibot\Store\StopwordList;
@@ -108,6 +109,7 @@ final class GuardFactory
      * @return Guard
      *
      * @throws InvalidArgumentException If a field of the form has an invalid name
+     * @throws InvalidOptionException If an option is unknown or in a shape that cannot be read
      * @throws RuntimeException If the checks are set up twice
      */
     public function create(ServerRequestInterface $request, string $form, array $options = [], array $scope = []): Guard
@@ -129,6 +131,13 @@ final class GuardFactory
         $site = $request->getAttribute('site');
         $settings = Settings::fromSite($site instanceof Site ? $site : null);
         $options = Options::fromArray($options, $settings);
+        if ([] !== $options->problems) {
+            $this->logger->warning('Invalid options of a form were replaced by their defaults', [
+                'form' => $form,
+                'problems' => $options->problems,
+            ]);
+        }
+
         $clock = new ContextClock($this->context);
         $banStore = new BanStore($this->connectionPool, $settings->storage, $settings->banPeriod, $clock->now());
 
@@ -278,6 +287,8 @@ final class GuardFactory
      * @param Options $options Options
      *
      * @return HmacValidator
+     *
+     * @throws InvalidArgumentException If the times or methods are invalid, which the options rule out
      */
     private function timing(Options $options): HmacValidator
     {
