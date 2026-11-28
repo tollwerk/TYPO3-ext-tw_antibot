@@ -20,7 +20,9 @@ use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
 use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Form\FormGuards;
+use Tollwerk\TwAntibot\Protection\Guard;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
+use TYPO3\CMS\Form\Domain\Model\FormElements\Page;
 use TYPO3\CMS\Form\Event\AfterCurrentPageIsResolvedEvent;
 use TYPO3\CMS\Form\Exception as FormException;
 
@@ -31,8 +33,12 @@ use TYPO3\CMS\Form\Exception as FormException;
  * looking at the request, and a judgement there would refuse, and ban, a request the form never handles.
  *
  * A submission that completes a form is not rendered again: it goes straight to the finishers, which send the mail.
- * A refused submission therefore goes back to the step it came from, which keeps the finishers from running; the
- * rendering then shows the notice. A banned client gets the same, submission or not.
+ * A submission that is not accepted therefore goes back to the step it came from, which keeps the finishers from
+ * running and the values in the form; the rendering then shows the notice, or the form again with fresh protective
+ * fields if the submission expired. A banned client gets the notice, submission or not.
+ *
+ * The form state keeps the protective fields of an accepted first step. A person who goes back to it gets them
+ * again, and may send it at once; fresh fields would refuse that as too early.
  *
  * A form that refuses repeated content remembers the content of a submission that goes on to the finishers. The form
  * validates its fields only after this event; if a field is invalid, the form is shown again and RenderProtection
@@ -72,23 +78,29 @@ final readonly class JudgeSubmission
     {
         $form = $event->formRuntime->getFormDefinition();
         $guard = $this->guards->guard($form, $event->request);
-        if (!$guard instanceof \Tollwerk\TwAntibot\Protection\Guard) {
+        if (!$guard instanceof Guard) {
             return;
         }
 
-        $closed = $guard->isBanned()
-            || (
-                $event->formRuntime->canProcessFormSubmission()
-                && $this->guards->isFirstStep($form, $event->request)
-                && $guard->judge()->isClosed()
-            );
-        if ($closed) {
+        if ($guard->isBanned()) {
             $event->currentPage = $event->lastDisplayedPage ?? $form->getPageByIndex(0);
 
             return;
         }
 
-        if ($event->currentPage instanceof \TYPO3\CMS\Form\Domain\Model\FormElements\Page) {
+        $judged = $event->formRuntime->canProcessFormSubmission() && $this->guards->isFirstStep($form, $event->request);
+        if ($judged && !$guard->judge()->isAccepted()) {
+            $event->currentPage = $event->lastDisplayedPage ?? $form->getPageByIndex(0);
+
+            return;
+        }
+
+        $finished = !$event->currentPage instanceof Page;
+        if ($judged) {
+            $this->guards->keep($event->formRuntime, $guard, $finished);
+        }
+
+        if (!$finished) {
             return;
         }
 

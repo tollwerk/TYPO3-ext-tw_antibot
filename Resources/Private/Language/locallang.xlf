@@ -12,6 +12,15 @@
             <trans-unit id="notice.contact" resname="notice.contact">
                 <source>Please write to us at %s in any case and simply tell us what you need. If you think this block is unwarranted, do mention it, and we will look into it.</source>
             </trans-unit>
+            <trans-unit id="notice.repeated.heading" resname="notice.repeated.heading">
+                <source>We have already received this.</source>
+            </trans-unit>
+            <trans-unit id="notice.repeated.explanation" resname="notice.repeated.explanation">
+                <source>You have already sent this form with the same content, and it reached us. There is no need to send it again. If you would like to send us something else, simply reload the page.</source>
+            </trans-unit>
+            <trans-unit id="fields.expired" resname="fields.expired">
+                <source>This form did not reach us: it was open for a long time, or your session changed in the meantime. What you entered is still here; please check it and send the form again.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

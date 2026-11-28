@@ -138,7 +138,10 @@ final class GuardTest extends FunctionalTestCase
         }
 
         self::assertSame($fields, $guard->fields(), 'The fields are handed out once per request');
-        self::assertSame(['fields' => $fields, 'contact' => 'antibot@example.org'], $guard->view());
+        self::assertSame(
+            ['fields' => $fields, 'contact' => 'antibot@example.org', 'expired' => false, 'repeated' => false],
+            $guard->view(),
+        );
         $instruction = $request->getAttribute('frontend.cache.instruction');
         self::assertInstanceOf(CacheInstruction::class, $instruction);
         self::assertFalse($instruction->isCachingAllowed());
@@ -449,6 +452,61 @@ final class GuardTest extends FunctionalTestCase
     }
 
     /**
+     * A person who took longer than the form allows gets it back without a ban; the form shows an explanation
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aLateSubmissionComesBackWithoutABan(): void
+    {
+        $this->wait = 3601;
+        $late = $this->submit(['message' => 'Hello'], self::OPTIONS);
+
+        self::assertSame(Verdict::Expired, $late->judge());
+        self::assertFalse($late->judge()->isAccepted());
+        self::assertFalse($late->judge()->isClosed(), 'The form comes back instead of the notice');
+        self::assertTrue($late->view()['expired']);
+        self::assertNotSame([], $late->view()['fields'], 'The form gets fresh fields');
+        self::assertSame([], $this->bans());
+
+        $trapped = $this->submit(['message' => 'Hello'], self::OPTIONS, ['email' => 'bot@example.org']);
+        self::assertSame(Verdict::Refused, $trapped->judge(), 'A filled honeypot is refused even when late');
+        self::assertCount(1, $this->bans());
+    }
+
+    /**
+     * A form sent under the fields of another configuration, such as after the checks changed, comes back without a
+     * ban; one sent too early is still refused and bans
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aStaleSubmissionComesBackButAnEarlyOneBans(): void
+    {
+        $changed = [...self::OPTIONS, 'stopwords' => ['parameters' => ['message']]];
+        $stale = $this->submit(['message' => 'Hello'], self::OPTIONS, [], [], $changed);
+        self::assertSame(Verdict::Expired, $stale->judge());
+        self::assertTrue($stale->view()['expired']);
+        self::assertSame([], $this->bans());
+
+        $this->wait = 1;
+        self::assertSame(Verdict::Refused, $this->submit(['message' => 'Hello'], self::OPTIONS)->judge());
+        self::assertCount(1, $this->bans(), 'A form sent faster than a person can is refused and bans');
+    }
+
+    /**
      * A form without the check of times takes a submission at once, which a form with it refuses
      *
      * @return void
@@ -504,7 +562,7 @@ final class GuardTest extends FunctionalTestCase
      * @throws RuntimeException If the checks are set up twice
      */
     #[Test]
-    public function repeatedContentIsRefusedUntilForgotten(): void
+    public function repeatedContentIsClosedUntilForgotten(): void
     {
         $options = [...self::OPTIONS, 'duplicates' => ['parameters' => ['message']]];
         $first = $this->submit(['message' => 'Hello, I would like to come.'], $options);
@@ -514,7 +572,9 @@ final class GuardTest extends FunctionalTestCase
         self::assertTrue($first->hasRemembered());
 
         $again = $this->submit(['message' => '  hello, I would like to come. '], $options);
-        self::assertSame(Verdict::Refused, $again->judge());
+        self::assertSame(Verdict::Repeated, $again->judge());
+        self::assertTrue($again->judge()->isClosed());
+        self::assertTrue($again->view()['repeated'], 'The notice says the content arrived');
         self::assertFalse($again->isBanned());
         self::assertSame([], $this->bans(), 'Content sent twice earns no ban');
 
@@ -553,6 +613,7 @@ final class GuardTest extends FunctionalTestCase
      * @param array<string, mixed>  $options   Checks of the form
      * @param array<string, string> $honeypots Values of the honeypots
      * @param array<string, string> $headers   Headers of the submission, as a browser would send them
+     * @param array<string, mixed>  $changed   Checks of the form when it is sent, if they changed meanwhile
      *
      * @return Guard Guard of the submission
      *
@@ -561,8 +622,13 @@ final class GuardTest extends FunctionalTestCase
      * @throws NoSuchCacheException If the cache is missing
      * @throws RuntimeException If the checks are set up twice
      */
-    private function submit(array $values, array $options, array $honeypots = [], array $headers = []): Guard
-    {
+    private function submit(
+        array $values,
+        array $options,
+        array $honeypots = [],
+        array $headers = [],
+        ?array $changed = null,
+    ): Guard {
         $query = '';
         foreach ($this->guard($this->request('GET'), $options)->fields() as $field) {
             $name = (string) preg_replace('/^.*\[(\w+)\]$/', '$1', $field['name']);
@@ -582,7 +648,7 @@ final class GuardTest extends FunctionalTestCase
             $request = $request->withHeader($name, $value);
         }
 
-        return $this->guard($request, $options);
+        return $this->guard($request, $changed ?? $options);
     }
 
     /**

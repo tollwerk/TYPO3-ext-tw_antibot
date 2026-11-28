@@ -20,6 +20,7 @@ use Doctrine\DBAL\Exception as DBALException;
 use Jkphl\Antibot\Domain\Contract\ValidationResultInterface;
 use Jkphl\Antibot\Domain\Exceptions\ErrorException;
 use Jkphl\Antibot\Infrastructure\Exceptions\ContentValidationException;
+use Jkphl\Antibot\Infrastructure\Exceptions\HmacValidationException;
 use Jkphl\Antibot\Infrastructure\Model\InputElement;
 use Jkphl\Antibot\Infrastructure\Model\ParameterPath;
 use Jkphl\Antibot\Ports\Antibot;
@@ -42,7 +43,7 @@ use TYPO3\CMS\Core\Http\NormalizedParams;
  * see to it.
  *
  * @phpstan-type Field array{name: string, value: string, type: string}
- * @phpstan-type GuardView array{fields: list<Field>, contact: string}
+ * @phpstan-type GuardView array{fields: list<Field>, contact: string, expired: boolean, repeated: boolean}
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot
@@ -137,6 +138,31 @@ final class Guard
     }
 
     /**
+     * Protective fields with the values the request sent, once the submission was accepted
+     *
+     * A form with several steps shows its first step again when a person goes back to it. Fresh fields would ask for
+     * another wait before it may be sent; the fields of the accepted submission stay valid until they expire.
+     *
+     * @return list<Field> None unless the submission was accepted
+     */
+    public function sent(): array
+    {
+        if (Verdict::Accepted !== $this->verdict) {
+            return [];
+        }
+
+        $data = $this->antibot->getData() ?? [];
+        $sent = [];
+        foreach ($this->fields() as $field) {
+            $key = (string) preg_replace('/^.*\[([^\[\]]+)\]$/', '$1', $field['name']);
+            $value = $data[$key] ?? '';
+            $sent[] = [...$field, 'value' => \is_scalar($value) ? (string) $value : ''];
+        }
+
+        return $sent;
+    }
+
+    /**
      * Keep the page of the request out of caches, because it shows the form or its notice
      *
      * The notice belongs to one client as much as the fields do: from a cache, every visitor after a banned client
@@ -188,7 +214,12 @@ final class Guard
      */
     public function view(): array
     {
-        return ['fields' => $this->fields(), 'contact' => $this->settings->contact];
+        return [
+            'fields' => $this->fields(),
+            'contact' => $this->settings->contact,
+            'expired' => Verdict::Expired === $this->verdict,
+            'repeated' => Verdict::Repeated === $this->verdict,
+        ];
     }
 
     /**
@@ -211,6 +242,9 @@ final class Guard
      * A submission without the protective fields is refused: nothing was there to check, and passing it would let
      * every machine through that leaves the fields out. So is a submission from a page of another site. Neither bans
      * the client: another site can make the browser of any visitor send a form, with or without the fields.
+     *
+     * Only an accepted submission may be processed. An expired one goes back to the form, with what was entered and
+     * fresh fields; a repeated one gets the notice that it arrived before.
      *
      * @return Verdict
      *
@@ -306,14 +340,23 @@ final class Guard
         }
 
         $reason = $this->reason($result);
+        $verdict = $this->recoverable($result);
+        if (Verdict::Refused !== $verdict) {
+            $this->logger->info('A submission was sent again', [
+                'form' => $this->antibot->getPrefix(),
+                'reason' => $reason,
+            ]);
+
+            return $verdict;
+        }
+
         $this->logger->warning('A submission was refused', [
             'form' => $this->antibot->getPrefix(),
             'reason' => $reason,
         ]);
 
-        // Content sent before may come from a person who sent a form twice, and earns no ban; a submission without the
-        // fields may come from a page of another site that sent it from the browser of a visitor
-        if ($this->options->ban && !$this->isRepetition($result) && !$result->isSkipped()) {
+        // A submission without the fields may come from a page of another site, sent from the browser of a visitor
+        if ($this->options->ban && !$result->isSkipped()) {
             $this->ban($reason);
         }
 
@@ -321,19 +364,29 @@ final class Guard
     }
 
     /**
-     * Whether the content of a submission was accepted before
+     * Verdict on a submission that a person may cause, unless something else failed as well
      *
-     * @param ValidationResultInterface $result Result of the checks
+     * A form sent too late, or under the protective fields of another session or configuration of the form, comes back
+     * for another try; the library checks the signature before the time, so a forgery fails otherwise. Content sent
+     * before may come from a person who sent a form twice. Neither earns a ban. Anything else failing besides, such as
+     * a filled honeypot or a form sent too early, does.
      *
-     * @return boolean
+     * @param ValidationResultInterface $result Result of the checks, not valid
+     *
+     * @return Verdict Expired or Repeated, or Refused if anything else failed
      */
-    private function isRepetition(ValidationResultInterface $result): bool
+    private function recoverable(ValidationResultInterface $result): Verdict
     {
-        return array_any(
-            $result->getErrors(),
-            static fn(ErrorException $error): bool => $error instanceof ContentValidationException
-                && ContentValidationException::REPEATED_CONTENT === $error->getCode(),
-        );
+        $codes = array_map(static fn(ErrorException $error): int => (int) $error->getCode(), $result->getErrors());
+        $expired = [HmacValidationException::EXPIRED, HmacValidationException::STALE];
+        $recoverable = [...$expired, ContentValidationException::REPEATED_CONTENT];
+        if ([] === $codes || [] !== array_diff($codes, $recoverable)) {
+            return Verdict::Refused;
+        }
+
+        return \in_array(ContentValidationException::REPEATED_CONTENT, $codes, true)
+            ? Verdict::Repeated
+            : Verdict::Expired;
     }
 
     /**

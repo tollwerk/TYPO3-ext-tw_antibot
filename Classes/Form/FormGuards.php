@@ -24,6 +24,7 @@ use Tollwerk\TwAntibot\Protection\GuardFactory;
 use TYPO3\CMS\Extbase\Mvc\RequestInterface;
 use TYPO3\CMS\Extbase\Service\ExtensionService;
 use TYPO3\CMS\Form\Domain\Model\FormDefinition;
+use TYPO3\CMS\Form\Domain\Runtime\FormRuntime;
 
 /**
  * Guards for the forms of EXT:form that ask for protection
@@ -35,6 +36,8 @@ use TYPO3\CMS\Form\Domain\Model\FormDefinition;
  * identifier; the guard looks for the protective fields there. Only the first step of a form carries them and is
  * judged: identifiers of elements are unique in a form, and a later step can only be reached with a form state that
  * TYPO3 signs and hands out only after the first step passed.
+ *
+ * @phpstan-import-type Field from Guard
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot
@@ -58,6 +61,13 @@ final readonly class FormGuards
      * @var list<string>
      */
     private const array SECRETS = ['Password', 'AdvancedPassword'];
+
+    /**
+     * Value of the form state that holds the protective fields of an accepted first step
+     *
+     * @var string
+     */
+    private const string STATE = '__antibot';
 
     /**
      * Constructor
@@ -129,6 +139,49 @@ final readonly class FormGuards
         $page = $values['__currentPage'] ?? 1;
 
         return is_numeric($page) && 1 === (int) $page;
+    }
+
+    /**
+     * Keep the protective fields of an accepted first step in the form state
+     *
+     * TYPO3 signs the form state, so that nobody can put fields there. A finished form keeps nothing.
+     *
+     * @param FormRuntime $runtime  Runtime of the form
+     * @param Guard       $guard    Guard of the form, with the submission accepted
+     * @param boolean     $finished Whether the form goes on to its finishers
+     *
+     * @return void
+     */
+    public function keep(FormRuntime $runtime, Guard $guard, bool $finished): void
+    {
+        $runtime->getFormState()?->setFormValue(self::STATE, $finished ? null : $guard->sent());
+    }
+
+    /**
+     * Protective fields of the accepted first step, from the form state
+     *
+     * @param FormRuntime $runtime Runtime of the form
+     *
+     * @return list<Field>|null Null if the form state keeps none
+     */
+    public function kept(FormRuntime $runtime): ?array
+    {
+        $kept = $runtime->getFormState()?->getFormValue(self::STATE);
+        if (!\is_array($kept) || [] === $kept) {
+            return null;
+        }
+
+        $fields = [];
+        foreach ($kept as $field) {
+            if (!\is_array($field) || !\is_string($field['name'] ?? null) || !\is_string($field['value'] ?? null)
+                || !\is_string($field['type'] ?? null)) {
+                return null;
+            }
+
+            $fields[] = ['name' => $field['name'], 'value' => $field['value'], 'type' => $field['type']];
+        }
+
+        return $fields;
     }
 
     /**

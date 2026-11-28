@@ -1,9 +1,18 @@
 <f:argument name="contact" type="string" optional="1" default="" description="Email address the visitor may write to; the paragraph about it is left out if empty" />
 <f:argument name="class" type="string" optional="1" default="" description="Further classes, such as those of the form whose place the notice takes" />
+<f:argument name="repeated" type="bool" optional="1" default="0" description="Whether the submission repeated content that arrived before, from the view of the guard; the notice then says so instead of a refusal" />
 <div class="AntibotNotice{f:if(condition: class, then: ' {class}')}" role="alert">
-    <p class="AntibotNotice__heading"><strong><f:translate key="tw_antibot.messages:notice.heading" /></strong></p>
-    <p><f:translate key="tw_antibot.messages:notice.explanation" /></p>
-    <f:if condition="{contact}">
+    <f:if condition="{repeated}">
+        <f:then>
+            <p class="AntibotNotice__heading"><strong><f:translate key="tw_antibot.messages:notice.repeated.heading" /></strong></p>
+            <p><f:translate key="tw_antibot.messages:notice.repeated.explanation" /></p>
+        </f:then>
+        <f:else>
+            <p class="AntibotNotice__heading"><strong><f:translate key="tw_antibot.messages:notice.heading" /></strong></p>
+            <p><f:translate key="tw_antibot.messages:notice.explanation" /></p>
+        </f:else>
+    </f:if>
+    <f:if condition="{contact} && !{repeated}">
         <f:variable name="address">{contact -> f:format.htmlspecialchars()}</f:variable>
         <f:variable name="link"><a href="mailto:{address}">{address}</a></f:variable>
         <f:comment>The link holds the address escaped above, and the translation is the text of the extension</f:comment>

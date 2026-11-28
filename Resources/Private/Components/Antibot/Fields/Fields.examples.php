@@ -32,5 +32,12 @@ return [
                 ],
             ],
         ],
+        'expired' => [
+            'label' => 'Shown again after an expired submission',
+            'arguments' => [
+                'fields' => [['name' => $prefix . '[email]', 'value' => '', 'type' => 'email']],
+                'expired' => true,
+            ],
+        ],
     ],
 ];

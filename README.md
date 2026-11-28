@@ -25,6 +25,7 @@ Um ein geschütztes Formular passiert dreierlei, und nichts davon sieht die Pers
 - **Das Formular bekommt Schutzfelder.** Ein verborgenes Feld trägt eine Signatur, ein zweites die Sekunde, in der das Formular ausgeliefert wurde; dazu kommen Honeypots, die kein Browser ausfüllt. Die Namen der Felder hängen von der Session der Person ab, vom Formular, vom Schlüssel der Installation und von den Prüfungen des Formulars. Felder aus einem Formular sind in einer anderen Session, einem anderen Formular und nach einer Änderung der Prüfungen wertlos.
 - **Eine Einsendung wird beurteilt, bevor das Formular sie verarbeitet.** Eine Einsendung ohne Schutzfelder gilt als abgelehnt: Es gab nichts zu prüfen, und sie durchzulassen ließe jede Maschine durch, die die Felder weglässt.
 - **Eine abgelehnte Einsendung bekommt einen Hinweis an Stelle des Formulars.** Will das Formular es so, wird die Adresse des Clients gesperrt, die Einsendung aufgezeichnet, und jeder weitere Aufruf zeigt den Hinweis, bis die Sperre endet oder jemand den Datensatz löscht.
+- **Eine abgelaufene Einsendung kommt zurück.** War das Formular länger offen als `time.maximum`, oder kommt es mit den Feldern einer anderen Session oder einer früheren Konfiguration, zeigt es sich wieder mit den Eingaben, frischen Schutzfeldern und einer Erklärung, die den Fokus bekommt. Niemand wird gesperrt; die Signatur prüft die Bibliothek vor der Zeit, eine Fälschung läuft also nicht ab. Wer das Formular schneller sendet, als ein Mensch es kann, wird weiter abgelehnt.
 
 Es zählt nur eine Session, die die Person mitbringt. Für einen anonymen Besuch beginnt TYPO3 in jedem Request eine neue; ohne Session hängen die Namen vom Rest ab, und die Prüfungen von Zeit, Honeypots und Signatur gelten weiter.
 
@@ -79,7 +80,7 @@ renderingOptions:
 
 Ein unbekannter Schlüssel und eine Prüfung in anderer Form, etwa `links: [message]` statt `links: {parameters: [message]}`, werfen eine `InvalidOptionException`: Ein Tippfehler wie `stopword` schaltete sonst die Prüfung ohne ein Wort ab. Ein ungültiger Wert, etwa eine Grenze, die keine ganze Zahl ist, gilt nicht und steht im Log, wie bei den Einstellungen der Site; eine leere Grenze lehnte sonst jede Einsendung ab. `0` bedeutet, was es sagt: `links: {maximum: 0}` erlaubt keinen Link. `times`, `session` und `ban` nehmen auch `0` und `1`; nur ein ausdrückliches Nein schaltet ab. Namen in `parameterSet.expected` dürfen verschachtelt sein wie überall, etwa `address[city]`; ein Name wie `address` deckt alles darunter ab.
 
-Der Adapter hört auf zwei Events von EXT:form. Beim Rendern der ersten Seite fügt er das Element `AntibotFields` mit den Schutzfeldern hinzu; bei einer Sperre oder einer Ablehnung rendert er statt des Formulars die Vorlage `AntibotBlocked`. Bevor EXT:form die erste Seite eines Formulars verarbeitet, beurteilt er die Einsendung und schickt eine abgelehnte auf ihre Seite zurück, ohne dass ein Finisher läuft. Eine Einsendung, die EXT:form gar nicht verarbeitet, etwa an die gecachte Ansicht eines Plugins, beurteilt er nicht. Die späteren Seiten eines Formulars mit mehreren Schritten tragen keine Schutzfelder. Wer den Hinweis anders formulieren will, legt eine eigene `AntibotBlocked.fluid.html` in einen Pfad mit höherem Index.
+Der Adapter hört auf zwei Events von EXT:form. Beim Rendern der ersten Seite fügt er das Element `AntibotFields` mit den Schutzfeldern hinzu; bei einer Sperre, einer Ablehnung oder einer Wiederholung rendert er statt des Formulars die Vorlage `AntibotBlocked`. Bevor EXT:form die erste Seite eines Formulars verarbeitet, beurteilt er die Einsendung und schickt eine, die nicht angenommen ist, auf ihre Seite zurück, ohne dass ein Finisher läuft; eine abgelaufene zeigt die Seite mit den Eingaben wieder. Eine Einsendung, die EXT:form gar nicht verarbeitet, etwa an die gecachte Ansicht eines Plugins, beurteilt er nicht. Die späteren Seiten eines Formulars mit mehreren Schritten tragen keine Schutzfelder. Der signierte Form-State hält die Schutzfelder der angenommenen ersten Seite; wer mit „Zurück“ auf sie kommt, bekommt sie wieder und darf gleich weiter. Wer den Hinweis anders formulieren will, legt eine eigene `AntibotBlocked.fluid.html` in einen Pfad mit höherem Index.
 
 ## Aus eigenem Code
 
@@ -87,17 +88,21 @@ Ein Controller holt sich mit `GuardFactory::create()` den Wächter eines Formula
 
 ```php
 $guard = $this->guards->create($request, 'registration', ['ban' => false], ['tx_twaccounts_registration']);
-$closed = $guard->isBanned() || ($guard->isSubmitted() && $guard->judge()->isClosed());
+$verdict = $guard->isSubmitted() ? $guard->judge() : null;
+$closed = $guard->isBanned() || true === $verdict?->isClosed();
+if (true === $verdict?->isAccepted()) {
+    // process the submission
+}
 
 $this->view->assignMultiple(['closed' => $closed, 'antibot' => $guard->view()]);
 ```
 
 ```html
 <f:if condition="{closed}">
-    <f:then><twc:antibot.notice contact="{antibot.contact}" /></f:then>
+    <f:then><twc:antibot.notice contact="{antibot.contact}" repeated="{antibot.repeated}" /></f:then>
     <f:else>
         <f:form action="register">
-            <twc:antibot.fields fields="{antibot.fields}" />
+            <twc:antibot.fields fields="{antibot.fields}" expired="{antibot.expired}" />
             …
         </f:form>
     </f:else>
@@ -106,15 +111,26 @@ $this->view->assignMultiple(['closed' => $closed, 'antibot' => $guard->view()]);
 
 - **`create()`** nimmt den Request, den Namen des Formulars, die Optionen wie bei EXT:form und den Scope, unter dem das Formular seine Felder sendet.
 - **`isSubmitted()`** sagt, ob der Request dieses Formular sendet: ob Body oder Query seinen Scope tragen. Nur dann darf `judge()` folgen. Ein POST eines anderen Formulars auf derselben Seite trägt keine Schutzfelder dieses Formulars und würde abgelehnt. Ein Formular ohne Scope zählt jeden POST.
-- **`judge()`** beurteilt die Einsendung einmal und liefert `Verdict::Accepted`, `Verdict::Refused` oder `Verdict::Banned`; `isClosed()` ist wahr für die beiden letzten. `isBanned()` sagt auch ohne Einsendung, ob der Client gesperrt ist.
+- **`judge()`** beurteilt die Einsendung einmal und liefert ein `Verdict`. Nur eine Einsendung, für die `isAccepted()` wahr ist, darf das Formular verarbeiten. `isClosed()` ist wahr, wenn der Hinweis an die Stelle des Formulars tritt. `isBanned()` sagt auch ohne Einsendung, ob der Client gesperrt ist.
+
+  | Urteil | `isAccepted()` | `isClosed()` | Bedeutung |
+  | --- | --- | --- | --- |
+  | `Accepted` | ja | nein | alle Prüfungen bestanden |
+  | `Expired` | nein | nein | zu lange offen oder mit Feldern einer anderen Session oder Konfiguration; das Formular kommt mit den Eingaben und einer Erklärung zurück |
+  | `Repeated` | nein | ja | derselbe Inhalt kam schon an; der Hinweis sagt das |
+  | `Refused` | nein | ja | abgelehnt, und gesperrt, wenn das Formular es so will |
+  | `Banned` | nein | ja | der Client war schon gesperrt |
+
 - **`remember()`** merkt sich den Inhalt einer Einsendung, die das Formular am Ende angenommen hat, für `duplicates`; `forget()` vergisst ihn wieder, etwa wenn die Einsendung danach an einer anderen Prüfung scheitert.
-- **`view()`** liefert die Argumente der Komponenten: die Schutzfelder und die Kontaktadresse.
+- **`view()`** liefert die Argumente der Komponenten: die Schutzfelder, die Kontaktadresse und nach dem Urteil `expired` und `repeated`.
+- **`sent()`** liefert die Schutzfelder mit den Werten einer angenommenen Einsendung. Ein Formular mit mehreren Schritten zeigt sie wieder, wenn eine Person auf den ersten zurückgeht; frische Felder verlangten eine neue Wartezeit, und wer gleich weiterklickt, würde abgelehnt.
 - **`keepPagePrivate()`** hält die Seite aus allen Caches. `fields()` ruft es selbst auf; eine Seite, die statt des Formulars nur den Hinweis zeigt, ruft es ausdrücklich auf, denn der Hinweis gilt nur für diesen Client.
 
-Manche Ablehnungen sperren nicht:
+Manches, was nicht angenommen wird, sperrt nicht:
 
-- **Inhalt, der schon einmal kam:** Er kann von einem Menschen stammen, der zweimal auf Senden gedrückt hat.
-- **Eine Einsendung ohne Schutzfelder:** Eine fremde Seite kann den Browser jeder Besucherin ein Formular senden lassen, mit oder ohne Felder.
+- **Inhalt, der schon einmal kam:** Er kann von einem Menschen stammen, der zweimal auf Senden gedrückt hat. Der Hinweis sagt, dass er angekommen ist.
+- **Eine abgelaufene Einsendung:** Wer lange schreibt oder in einem anderen Tab die Session wechselt, ist kein Bot. Schlägt daneben etwas anderes an, etwa ein Honeypot, sperrt es doch.
+- **Eine Einsendung ohne Schutzfelder:** Eine fremde Seite kann den Browser aller Besuchenden ein Formular senden lassen, mit oder ohne Felder.
 - **Eine Einsendung von einer fremden Seite:** Browser nennen sie in `Sec-Fetch-Site` und `Origin`. Sie wird abgelehnt, auch wenn ihre Felder stimmen.
 
 ## Komponenten
@@ -123,8 +139,8 @@ Manche Ablehnungen sperren nicht:
 
 | Komponente | Zweck |
 | --- | --- |
-| `twc:antibot.fields` | die verborgenen Felder und die Honeypots in einem Container mit `hidden`, außerhalb der Fokusreihenfolge und ohne Autofill |
-| `twc:antibot.notice` | der Hinweis mit `role="alert"` an Stelle des Formulars, mit der Kontaktadresse als Link |
+| `twc:antibot.fields` | die verborgenen Felder und die Honeypots in einem Container mit `hidden`, außerhalb der Fokusreihenfolge und ohne Autofill; mit `expired` davor die Erklärung, dass das Formular noch einmal gesendet werden muss, mit `autofocus` |
+| `twc:antibot.notice` | der Hinweis mit `role="alert"` an Stelle des Formulars, mit der Kontaktadresse als Link; mit `repeated` die Nachricht, dass die Einsendung schon ankam, ohne Kontaktadresse |
 
 Der Hinweis ist für alle gleich formuliert und sagt weder, was angeschlagen hat, noch wer schuld ist. Wer fälschlich hängen bleibt, liest dieselben Sätze wie der Betreiber eines Bots, und beide müssen danach handeln können. `class` gibt ihm weitere Klassen, im Adapter die des Formulars, dessen Platz er einnimmt.
 

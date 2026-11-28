@@ -387,7 +387,7 @@ final class FormTest extends FunctionalTestCase
      * @throws InvalidArgumentException If the request is invalid
      */
     #[Test]
-    public function aRepeatedMessageIsRefused(): void
+    public function aRepeatedMessageIsAcknowledged(): void
     {
         $form = $this->page($this->visit('/'));
         $invalid = $this->page($this->submit($form, ['name' => '', 'message' => 'Hello there']));
@@ -400,7 +400,38 @@ final class FormTest extends FunctionalTestCase
         $again = $this->page($this->visit('/'));
         $repeated = $this->page($this->submit($again, ['name' => 'Ada', 'message' => 'Hello there']));
         self::assertNotNull($repeated->querySelector('.AntibotNotice'));
+        self::assertStringContainsString('We have already received this.', $this->text($repeated));
+        self::assertStringNotContainsString('did not reach us', $this->text($repeated));
         self::assertSame([], $this->bans(), 'A repeated message earns no ban');
+    }
+
+    /**
+     * A form sent after it expired comes back with what was entered, fresh fields and an explanation that takes the
+     * focus, and goes through when sent again
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function anExpiredFormComesBackWithItsValues(): void
+    {
+        $form = $this->page($this->visit('/'));
+        $this->now += 3600;
+        $expired = $this->page($this->submit($form, ['name' => 'Ada', 'message' => 'Hello after a long pause']));
+
+        self::assertNull($expired->querySelector('.AntibotNotice'));
+        $explanation = $expired->querySelector('form .AntibotFields__expired');
+        self::assertInstanceOf(Element::class, $explanation);
+        self::assertTrue($explanation->hasAttribute('autofocus'));
+        self::assertSame('-1', $explanation->getAttribute('tabindex'));
+        $message = (string) $expired->querySelector('textarea')?->textContent;
+        self::assertStringContainsString('Hello after a long pause', $message, 'What was entered stays');
+        self::assertSame([], $this->bans(), 'Taking long earns no ban');
+
+        $sent = $this->page($this->submit($expired, []));
+        self::assertStringContainsString('Thank you for your message', $this->text($sent));
     }
 
     /**
@@ -432,6 +463,33 @@ final class FormTest extends FunctionalTestCase
     }
 
     /**
+     * Going back to the first step and on again at once is no reason for a ban: the first step comes back with the
+     * fields it was accepted with
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function goingBackAndOnAgainPasses(): void
+    {
+        $first = $this->page($this->visit('/steps'));
+        $second = $this->page($this->submit($first, ['name' => 'Ada']));
+        $back = $this->page($this->submit($second, [], [], true, 0));
+        self::assertNotNull($back->querySelector('form .AntibotFields'), 'The first step comes back with its fields');
+        self::assertNull($back->querySelector('.AntibotFields__expired'));
+
+        $again = $this->page($this->submit($back, [], [], false, 0));
+        self::assertNull($again->querySelector('.AntibotNotice'));
+        self::assertNotNull($again->querySelector('textarea'), 'The second step comes again');
+        self::assertSame([], $this->bans());
+
+        $done = $this->page($this->submit($again, ['message' => 'Hello']));
+        self::assertStringContainsString('Thank you for both steps', $this->text($done));
+    }
+
+    /**
      * Visit a page
      *
      * @param string $path Path
@@ -451,13 +509,20 @@ final class FormTest extends FunctionalTestCase
      * @param HTMLDocument          $page    Page
      * @param array<string, string> $values  Values by the identifier of the element or the full name of a field
      * @param array<string, string> $headers Headers of the request, as a browser would send them
+     * @param boolean               $back    Whether to go back a step instead of on
+     * @param integer               $wait    Seconds the visitor waits before sending
      *
      * @return ResponseInterface
      *
      * @throws InvalidArgumentException If the request is invalid
      */
-    private function submit(HTMLDocument $page, array $values, array $headers = []): ResponseInterface
-    {
+    private function submit(
+        HTMLDocument $page,
+        array $values,
+        array $headers = [],
+        bool $back = false,
+        int $wait = self::WAIT,
+    ): ResponseInterface {
         $form = $page->querySelector('form');
         self::assertInstanceOf(Element::class, $form);
         $body = [];
@@ -468,19 +533,9 @@ final class FormTest extends FunctionalTestCase
                 : (string) $input->getAttribute('value');
         }
 
-        // The button to the next step carries the step, as a click on it would
-        $next = null;
-        foreach ($form->querySelectorAll('button[type="submit"][name]') as $button) {
-            $step = (int) $button->getAttribute('value');
-            if ($next instanceof Element && $step <= (int) $next->getAttribute('value')) {
-                continue;
-            }
-
-            $next = $button;
-        }
-
-        if ($next instanceof Element) {
-            $body[(string) $next->getAttribute('name')] = (string) $next->getAttribute('value');
+        $button = $this->button($form, $back);
+        if ($button instanceof Element) {
+            $body[(string) $button->getAttribute('name')] = (string) $button->getAttribute('value');
         }
 
         foreach ($values as $key => $value) {
@@ -493,7 +548,7 @@ final class FormTest extends FunctionalTestCase
 
         $fields = http_build_query($body);
         parse_str($fields, $parsed);
-        $this->now += self::WAIT;
+        $this->now += $wait;
         $request = new InternalRequest('http://localhost' . html_entity_decode((string) $form->getAttribute('action')))
             ->withMethod('POST')
             ->withBody(new StreamFactory()->createStream($fields))
@@ -503,6 +558,30 @@ final class FormTest extends FunctionalTestCase
         }
 
         return $this->execute($request);
+    }
+
+    /**
+     * Button to the next step of a form, or to the previous one, which carries the step as a click on it would
+     *
+     * @param Element $form Form
+     * @param boolean $back Whether to take the button to the previous step
+     *
+     * @return Element|null Null if the form has no button with a step
+     */
+    private function button(Element $form, bool $back): ?Element
+    {
+        $chosen = null;
+        foreach ($form->querySelectorAll('button[type="submit"][name]') as $button) {
+            $step = (int) $button->getAttribute('value');
+            $current = $chosen instanceof Element ? (int) $chosen->getAttribute('value') : null;
+            if (null !== $current && (!($back ? $step < $current : $step > $current))) {
+                continue;
+            }
+
+            $chosen = $button;
+        }
+
+        return $chosen;
     }
 
     /**

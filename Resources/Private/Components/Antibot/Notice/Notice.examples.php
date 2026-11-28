@@ -24,5 +24,9 @@ return [
             'arguments' => ['contact' => '"Ada <office>"@example.org'],
         ],
         'plain' => ['label' => 'Without a contact address', 'arguments' => []],
+        'repeated' => [
+            'label' => 'Content that arrived before',
+            'arguments' => ['contact' => 'hello@example.org', 'repeated' => true],
+        ],
     ],
 ];

@@ -20,10 +20,12 @@ use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
 use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Form\FormGuards;
 use Tollwerk\TwAntibot\Protection\Guard;
+use Tollwerk\TwAntibot\Protection\Verdict;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
 use TYPO3\CMS\Form\Domain\Exception\TypeDefinitionNotFoundException;
 use TYPO3\CMS\Form\Domain\Exception\TypeDefinitionNotValidException;
 use TYPO3\CMS\Form\Domain\Model\FormDefinition;
+use TYPO3\CMS\Form\Domain\Model\FormElements\Page;
 use TYPO3\CMS\Form\Domain\Runtime\FormRuntime;
 use TYPO3\CMS\Form\Event\BeforeRenderableIsRenderedEvent;
 
@@ -33,7 +35,8 @@ use TYPO3\CMS\Form\Event\BeforeRenderableIsRenderedEvent;
  * Every way a form reaches the frontend, the content element, the view helper "formvh:render" or a plugin of its own,
  * ends in the renderer, which dispatches this event for the form before it resolves the template. Exchanging the
  * template here replaces the whole form with the notice, which takes the classes of the form and so its place in the
- * layout. The protective fields join the first step as an element of their own.
+ * layout. The protective fields join the first step as an element of their own; after an expired submission, with an
+ * explanation that the form needs sending again.
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot
@@ -116,6 +119,7 @@ final readonly class RenderProtection
     {
         $class = $form->getRenderingOptions()['elementClassAttribute'] ?? '';
         $form->setRenderingOption('antibotContact', $guard->contact());
+        $form->setRenderingOption('antibotRepeated', Verdict::Repeated === $guard->verdict());
         $form->setRenderingOption('antibotClass', \is_string($class) ? $class : '');
         $form->setRenderingOption('templateName', self::NOTICE);
     }
@@ -135,11 +139,14 @@ final readonly class RenderProtection
     private function arm(FormRuntime $runtime, FormDefinition $form, Guard $guard): void
     {
         $page = $runtime->getCurrentPage();
-        if (!$page instanceof \TYPO3\CMS\Form\Domain\Model\FormElements\Page || 0 !== $page->getIndex()) {
+        if (!$page instanceof Page || 0 !== $page->getIndex()) {
             return;
         }
 
+        // Coming back from a later step, the request carries no fields and is not judged
+        $kept = $guard->verdict() instanceof Verdict ? null : $this->guards->kept($runtime);
         $element = $form->getElementByIdentifier(self::ELEMENT) ?? $page->createElement(self::ELEMENT, 'AntibotFields');
-        $element->setRenderingOption(FormGuards::OPTION, $guard->fields());
+        $element->setRenderingOption(FormGuards::OPTION, $kept ?? $guard->fields());
+        $element->setRenderingOption('antibotExpired', Verdict::Expired === $guard->verdict());
     }
 }

@@ -33,8 +33,19 @@ enum Verdict
     case Accepted;
 
     /**
-     * The submission failed a check or came without the protective fields; the client is banned if the form says so,
-     * unless the content was sent before
+     * The submission came too late, or under the protective fields of another session or configuration of the form; the
+     * form is shown again with what was entered and fresh fields, and nobody is banned
+     */
+    case Expired;
+
+    /**
+     * The submission repeats content accepted before, such as after a double click; the notice says it arrived, and
+     * nobody is banned
+     */
+    case Repeated;
+
+    /**
+     * The submission failed a check or came without the protective fields; the client is banned if the form says so
      */
     case Refused;
 
@@ -44,12 +55,24 @@ enum Verdict
     case Banned;
 
     /**
+     * Whether the form may process the submission
+     *
+     * @return boolean
+     */
+    public function isAccepted(): bool
+    {
+        return self::Accepted === $this;
+    }
+
+    /**
      * Whether the form is closed and the notice takes its place
+     *
+     * An expired submission is neither accepted nor closed: the form comes back for another try.
      *
      * @return boolean
      */
     public function isClosed(): bool
     {
-        return self::Accepted !== $this;
+        return \in_array($this, [self::Repeated, self::Refused, self::Banned], true);
     }
 }

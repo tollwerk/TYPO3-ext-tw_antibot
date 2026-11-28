@@ -15,6 +15,18 @@
                 <source>Please write to us at %s in any case and simply tell us what you need. If you think this block is unwarranted, do mention it, and we will look into it.</source>
                 <target>Bitte schreiben Sie uns in jedem Fall eine E-Mail an %s und schildern Sie uns dort einfach Ihr Anliegen. Wenn Sie den Eindruck haben, dass die Sperre nicht gerechtfertigt ist, erwähnen Sie das bitte gleich mit, dann sehen wir uns das an.</target>
             </trans-unit>
+            <trans-unit id="notice.repeated.heading" resname="notice.repeated.heading" approved="yes">
+                <source>We have already received this.</source>
+                <target>Das haben wir schon erhalten.</target>
+            </trans-unit>
+            <trans-unit id="notice.repeated.explanation" resname="notice.repeated.explanation" approved="yes">
+                <source>You have already sent this form with the same content, and it reached us. There is no need to send it again. If you would like to send us something else, simply reload the page.</source>
+                <target>Sie haben dieses Formular mit demselben Inhalt schon abgeschickt, und es ist bei uns angekommen. Sie müssen es nicht noch einmal senden. Möchten Sie uns etwas anderes schicken, laden Sie die Seite einfach neu.</target>
+            </trans-unit>
+            <trans-unit id="fields.expired" resname="fields.expired" approved="yes">
+                <source>This form did not reach us: it was open for a long time, or your session changed in the meantime. What you entered is still here; please check it and send the form again.</source>
+                <target>Das Formular ist nicht bei uns angekommen: Es war lange geöffnet, oder Ihre Sitzung hat sich inzwischen geändert. Ihre Eingaben stehen noch im Formular; bitte prüfen Sie sie und senden Sie das Formular noch einmal ab.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

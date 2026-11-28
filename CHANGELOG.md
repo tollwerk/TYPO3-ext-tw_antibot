@@ -34,6 +34,9 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - `antibot: 1` und `"1"`, wie TypoScript schreibt, schützen ein Formular; vorher blieb es still ungeschützt. `times`, `session` und `ban` nehmen ebenso `0` und `1`.
 - Leerzeichen in `methods` wie `GET - POST` brechen das Formular nicht mehr ab, und ein ungültiger Wert gilt nicht.
 - Verschachtelte Namen in `parameterSet.expected` wie `address[city]` lehnen nicht mehr jede Einsendung ab.
+- Die Urteile `Verdict::Expired` und `Verdict::Repeated` mit `isAccepted()`: Nur eine angenommene Einsendung darf verarbeitet werden. Ein Formular, das zu lange offen war oder mit den Feldern einer anderen Session oder einer früheren Konfiguration kommt, zeigt sich mit den Eingaben, frischen Feldern und einer Erklärung wieder, statt zu sperren und den Text zu verlieren. Zu schnell gesendet sperrt weiter.
+- Eine Wiederholung bekommt den Hinweis, dass sie schon ankam, statt „nicht angekommen“.
+- „Zurück“ auf die erste Seite eines Formulars mit mehreren Schritten und gleich wieder „Weiter“ sperrt nicht mehr: Die Seite kommt mit den Schutzfeldern zurück, mit denen sie angenommen wurde.
 
 ### Entfernt
 
