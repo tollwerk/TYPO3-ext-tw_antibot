@@ -22,8 +22,9 @@ use TYPO3\CMS\Backend\Form\Element\AbstractFormElement;
  * Shows the submission of a ban as tables of fields instead of the JSON it is stored as
  *
  * Whoever opens a ban wants to see what arrived. The first table has what somebody typed, in full; the second what
- * the form carried along, such as its state and the protective fields, shortened. The protective fields are named
- * "antibot" instead of their hashed names. The submission cannot be edited.
+ * the form carried along, the protective fields, shortened and named "antibot" instead of their hashed names. Fields
+ * that a framework sends along, such as the state of EXT:form, never reach the record: the adapter names them as
+ * secrets. The submission cannot be edited.
  *
  * @phpstan-type Row array{path: list<string>, value: mixed}
  *
@@ -42,13 +43,6 @@ final class SubmissionElement extends AbstractFormElement
      * @var string
      */
     private const string LABELS = 'LLL:EXT:tw_antibot/Resources/Private/Language/locallang_db.xlf:';
-
-    /**
-     * Fields a form carries along, besides the protective fields
-     *
-     * @var list<string>
-     */
-    private const array CARRIED = ['__state', '__trustedProperties', '__currentPage', '__referrer', '__session'];
 
     /**
      * Name of protective fields: a prefix and a hash of 40 characters
@@ -140,8 +134,7 @@ final class SubmissionElement extends AbstractFormElement
     {
         return array_any(
             $path,
-            static fn(string $segment): bool => \in_array($segment, self::CARRIED, true)
-                || 1 === preg_match(self::PROTECTIVE, $segment),
+            static fn(string $segment): bool => 1 === preg_match(self::PROTECTIVE, $segment),
         );
     }
 

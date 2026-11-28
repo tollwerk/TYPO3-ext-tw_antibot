@@ -6,3 +6,10 @@ services:
     public: false
 
   Tollwerk\TwAntibot\Tests\Support\FailingFinisher: ~
+
+  # Records the values that EXT:form maps, after tw_antibot discarded those of a closed form
+  Tollwerk\TwAntibot\Tests\Support\ValueRecorder:
+    tags:
+      - name: event.listener
+        identifier: 'tw-antibot-test/record-values'
+        after: 'tollwerk/tw-antibot/discard-closed-values'

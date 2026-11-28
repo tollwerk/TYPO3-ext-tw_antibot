@@ -19,11 +19,13 @@ use Doctrine\DBAL\Exception as DBALException;
 use InvalidArgumentException as SplArgumentException;
 use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
+use RuntimeException as SplRuntimeException;
 use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Form\Finisher\RememberContent;
 use Tollwerk\TwAntibot\Form\FormGuards;
 use Tollwerk\TwAntibot\Protection\Guard;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
+use TYPO3\CMS\Core\Utility\ArrayUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Form\Domain\Finishers\RedirectFinisher;
 use TYPO3\CMS\Form\Domain\Model\FormDefinition;
@@ -98,7 +100,7 @@ final readonly class JudgeSubmission
         }
 
         $processed = $event->formRuntime->canProcessFormSubmission();
-        $first = $processed && $this->guards->isFirstStep($form, $event->request);
+        $first = $processed && $this->guards->isFirstStep($form, $event->request, $event->lastDisplayedPage);
         $finished = $processed && !$event->currentPage instanceof Page;
         $verdict = $first ? $guard->judgeFields() : null;
         if ($finished && false !== $verdict?->isAccepted()) {
@@ -134,10 +136,7 @@ final readonly class JudgeSubmission
     private function values(AfterCurrentPageIsResolvedEvent $event): array
     {
         $form = $event->formRuntime->getFormDefinition();
-        $body = $event->request->getParsedBody();
-        $plugin = \is_array($body) ? $body[$this->guards->namespace($event->request)] ?? null : null;
-        $posted = \is_array($plugin) ? $plugin[$form->getIdentifier()] ?? null : null;
-        $posted = \is_array($posted) ? $posted : [];
+        $arguments = $event->request->getArguments();
         $page = $event->lastDisplayedPage ?? $form->getPageByIndex(0);
         $sent = [];
         foreach ($page->getElementsRecursively() as $element) {
@@ -152,11 +151,29 @@ final readonly class JudgeSubmission
             }
 
             $values[$identifier] = isset($sent[$identifier])
-                ? $posted[$identifier] ?? null
+                ? $this->argument($arguments, $identifier)
                 : $event->formRuntime->getFormState()?->getFormValue($identifier);
         }
 
         return $values;
+    }
+
+    /**
+     * Value of an element in the arguments of the form, by its identifier, which may name a path with dots
+     *
+     * @param array<array-key, mixed> $arguments  Arguments of the form
+     * @param string                  $identifier Identifier of the element
+     *
+     * @return mixed Null if the element sent nothing
+     */
+    private function argument(array $arguments, string $identifier): mixed
+    {
+        // A missing path, and an empty one, which no element has, mean that the element sent nothing
+        try {
+            return ArrayUtility::getValueByPath($arguments, $identifier, '.');
+        } catch (SplRuntimeException) {
+            return null;
+        }
     }
 
     /**

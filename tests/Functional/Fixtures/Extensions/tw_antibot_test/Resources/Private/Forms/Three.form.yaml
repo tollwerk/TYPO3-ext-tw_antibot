@@ -1,0 +1,34 @@
+# Protected form with three steps
+identifier: three
+type: Form
+label: Three
+prototypeName: standard
+renderingOptions:
+  submitButtonLabel: Send
+  antibot: true
+finishers:
+  - identifier: Confirmation
+    options:
+      message: 'Thank you for three steps'
+renderables:
+  - identifier: page-1
+    type: Page
+    label: Name
+    renderables:
+      - identifier: name
+        type: Text
+        label: Name
+  - identifier: page-2
+    type: Page
+    label: Message
+    renderables:
+      - identifier: message
+        type: Textarea
+        label: Message
+  - identifier: page-3
+    type: Page
+    label: Note
+    renderables:
+      - identifier: note
+        type: Text
+        label: Note

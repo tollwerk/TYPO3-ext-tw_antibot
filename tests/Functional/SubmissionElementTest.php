@@ -86,8 +86,10 @@ final class SubmissionElementTest extends FunctionalTestCase
                 'message' => $message . "\nBuy",
                 'empty' => '  ',
                 'address' => ['city' => 'Nuremberg', 'none' => []],
-                '__state' => str_repeat('x', 200),
-                'contact-1_' . str_repeat('ab', 20) => ['hmac' => 'f00', 'homepage' => 'https://spam.example.org/'],
+                'contact-1_' . str_repeat('ab', 20) => [
+                    'hmac' => str_repeat('f', 200),
+                    'homepage' => 'https://spam.example.org/',
+                ],
             ],
         ], JSON_THROW_ON_ERROR));
 
@@ -105,9 +107,9 @@ final class SubmissionElementTest extends FunctionalTestCase
         self::assertNotNull($tables[0]->querySelector('br'), 'Line breaks are kept');
 
         $carried = $this->rows($tables[1]);
-        self::assertSame(['__state', 'antibot › hmac', 'antibot › homepage'], array_keys($carried));
-        self::assertSame(str_repeat('x', 120) . ' …', $carried['__state'] ?? null);
-        self::assertSame('https://spam.example.org/', $carried['antibot › homepage'] ?? null);
+        self::assertSame(['hmac', 'homepage'], array_keys($carried), 'The paths lose their common beginning');
+        self::assertSame(str_repeat('f', 120) . ' …', $carried['hmac'] ?? null);
+        self::assertSame('https://spam.example.org/', $carried['homepage'] ?? null);
     }
 
     /**

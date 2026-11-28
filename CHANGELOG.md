@@ -40,6 +40,10 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - Der Inhalt wird erst geprüft, wenn die Schutzfelder bestanden; ein wiederholter Inhalt erspart einem Bot mit gefülltem Honeypot keine Sperre. Eine Änderung der Prüfungen des Inhalts macht offene Formulare nicht mehr veraltet.
 - Formulare mit mehreren Schritten prüfen den Inhalt und `duplicates` auf der letzten Seite über die Werte aller Seiten; vorher prüfte nur die erste Seite ihre eigenen Felder, und `requireComplete` mit Feldern späterer Seiten lehnte alles ab. `Guard::judgeFields()` und `Guard::judgeContent()` teilen das Urteil dafür.
 - Der Adapter merkt sich den Inhalt erst, wenn die Finisher bis auf einen `Redirect` gelaufen sind; nach einem Fehler beim Senden der Mail wurde der zweite Versuch einen Tag lang als Wiederholung abgelehnt.
+- Der Adapter nimmt die gesendete Seite aus dem signierten Form-State statt aus `__currentPage`: Ein Bot, der eine spätere Seite nannte, entging der Prüfung, und „Zurück“ von der dritten auf die zweite Seite sperrte. `FormGuards::isFirstStep()` nimmt dafür die zuletzt gezeigte Seite.
+- `parameterSet` lehnt bei EXT:form keine echte Einsendung mehr ab: Es zählen nur die Elemente des Formulars.
+- Eine abgelehnte oder gesperrte Einsendung legt bei EXT:form keine Uploads mehr ab.
+- Sperren speichern die Felder nicht mehr, die EXT:form und Extbase mitschicken; der Adapter nennt sie unter `secrets`, und das Backend kennt nur noch die eigenen Schutzfelder.
 
 ### Entfernt
 

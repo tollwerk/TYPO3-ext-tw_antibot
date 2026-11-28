@@ -24,6 +24,7 @@ use Tollwerk\TwAntibot\Protection\GuardFactory;
 use TYPO3\CMS\Extbase\Mvc\RequestInterface;
 use TYPO3\CMS\Extbase\Service\ExtensionService;
 use TYPO3\CMS\Form\Domain\Model\FormDefinition;
+use TYPO3\CMS\Form\Domain\Model\FormElements\Page;
 use TYPO3\CMS\Form\Domain\Runtime\FormRuntime;
 
 /**
@@ -61,6 +62,13 @@ final readonly class FormGuards
      * @var list<string>
      */
     private const array SECRETS = ['Password', 'AdvancedPassword'];
+
+    /**
+     * Fields that EXT:form and Extbase send along with every form, which the record of a ban leaves out
+     *
+     * @var list<string>
+     */
+    private const array INTERNAL = ['__state', '__currentPage', '__session', '__trustedProperties', '__referrer'];
 
     /**
      * Value of the form state that holds the protective fields of an accepted first step
@@ -115,15 +123,18 @@ final readonly class FormGuards
     /**
      * Whether the request sends the first step of a form
      *
-     * __currentPage names the step shown next. Sending the first step of a form with several steps, or a form with
-     * one, sets it to 1; a submission without it counts as the first step, so that a bare POST is judged.
+     * The step a request sends is the one shown last, which the form state names; TYPO3 signs it. __currentPage, the
+     * step to show next, comes from the client: a bot that names a step behind the last one would skip the judgement,
+     * and a person who goes back from the third step to the second would be judged without protective fields. A
+     * submission without a form state counts as the first step, so that a bare POST is judged.
      *
-     * @param FormDefinition   $form    Form
-     * @param RequestInterface $request Request of the plugin that renders the form
+     * @param FormDefinition   $form          Form
+     * @param RequestInterface $request       Request of the plugin that renders the form
+     * @param Page|null        $lastDisplayed Step shown last, from the form state; null if there is none
      *
      * @return boolean
      */
-    public function isFirstStep(FormDefinition $form, RequestInterface $request): bool
+    public function isFirstStep(FormDefinition $form, RequestInterface $request, ?Page $lastDisplayed): bool
     {
         if ('POST' !== strtoupper($request->getMethod())) {
             return false;
@@ -136,9 +147,7 @@ final readonly class FormGuards
             return false;
         }
 
-        $page = $values['__currentPage'] ?? 1;
-
-        return is_numeric($page) && 1 === (int) $page;
+        return !$lastDisplayed instanceof Page || 0 === $lastDisplayed->getIndex();
     }
 
     /**
@@ -212,7 +221,7 @@ final readonly class FormGuards
      */
     private function secrets(FormDefinition $form): array
     {
-        $secrets = [];
+        $secrets = self::INTERNAL;
         foreach ($form->getElements() as $identifier => $element) {
             if (!\in_array($element->getType(), self::SECRETS, true)) {
                 continue;

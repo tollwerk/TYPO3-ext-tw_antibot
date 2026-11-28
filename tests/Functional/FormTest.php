@@ -26,6 +26,7 @@ use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Tollwerk\TwAntibot\Store\BanStore;
 use Tollwerk\TwAntibot\Tests\Support\FailingFinisher;
+use Tollwerk\TwAntibot\Tests\Support\ValueRecorder;
 use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\StreamFactory;
@@ -146,6 +147,15 @@ final class FormTest extends FunctionalTestCase
               plugin.tx_form.settings.formDefinitionOverrides.plain.renderingOptions.antibot = 1
             [traverse(page, "uid") == 6]
               page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Checked.form.yaml
+            [traverse(page, "uid") == 7]
+              page.10.settings.persistenceIdentifier = EXT:tw_antibot_test/Resources/Private/Forms/Three.form.yaml
+            [traverse(page, "uid") == 8]
+              plugin.tx_form.settings.formDefinitionOverrides.contact.renderingOptions.antibot.parameterSet {
+                expected.10 = name
+                expected.20 = message
+                expected.30 = code
+                requireComplete = 1
+              }
             [end]
             TYPOSCRIPT);
     }
@@ -159,6 +169,7 @@ final class FormTest extends FunctionalTestCase
     protected function tearDown(): void
     {
         FailingFinisher::$fails = false;
+        ValueRecorder::$values = [];
         parent::tearDown();
     }
 
@@ -282,6 +293,10 @@ final class FormTest extends FunctionalTestCase
         self::assertSame('Cheap pills', $values['message'] ?? null);
         self::assertArrayNotHasKey('code', $values, 'A ban leaves out the password');
         self::assertStringNotContainsString('secret-password', (string) json_encode($data));
+        self::assertArrayNotHasKey('__state', $values, 'A ban leaves out what EXT:form sends along');
+        self::assertArrayNotHasKey('__currentPage', $values);
+        self::assertArrayHasKey('message', ValueRecorder::$values);
+        self::assertNull(ValueRecorder::$values['message'], 'EXT:form maps no value of a refused submission');
 
         $again = $this->page($this->visit('/'));
         self::assertNotNull($again->querySelector('.AntibotNotice'), 'A banned client gets the notice on a visit');
@@ -475,6 +490,66 @@ final class FormTest extends FunctionalTestCase
         }
 
         self::assertNotNull($this->page($this->submit($without, ['name' => 'Bot']))->querySelector('.AntibotNotice'));
+    }
+
+    /**
+     * A submission that names a later step is judged all the same: the step comes from the signed form state
+     *
+     * @return void
+     *
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function aSubmissionNamingALaterStepIsJudged(): void
+    {
+        $page = $this->page($this->visit('/'));
+        foreach ($page->querySelectorAll('[name$="][hmac]"], [name$="][ts]"], .AntibotFields') as $field) {
+            $field->remove();
+        }
+
+        $answer = $this->page($this->submit($page, ['name' => 'Bot', 'message' => 'Hi', '__currentPage' => '2']));
+        self::assertNotNull($answer->querySelector('.AntibotNotice'));
+        self::assertStringNotContainsString('Thank you', $this->text($answer));
+    }
+
+    /**
+     * Going back from the third step to the second is no submission of the first step and earns no ban
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function goingBackFromALaterStepPasses(): void
+    {
+        $second = $this->page($this->submit($this->page($this->visit('/three')), ['name' => 'Ada']));
+        $third = $this->page($this->submit($second, ['message' => 'Hello']));
+        $back = $this->page($this->submit($third, [], [], true));
+
+        self::assertNull($back->querySelector('.AntibotNotice'));
+        self::assertNotNull($back->querySelector('textarea'), 'The second step comes back');
+        self::assertSame([], $this->bans());
+        $done = $this->page($this->submit($this->page($this->submit($back, [])), ['note' => 'None']));
+        self::assertStringContainsString('Thank you for three steps', $this->text($done));
+    }
+
+    /**
+     * A form that expects its fields passes, as the fields that EXT:form sends along are no values of the form
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function aFormThatExpectsItsFieldsPasses(): void
+    {
+        $page = $this->page($this->visit('/expected'));
+        $answer = $this->page($this->submit($page, ['name' => 'Ada', 'message' => 'Hello there', 'code' => 'x']));
+
+        self::assertStringContainsString('Thank you for your message', $this->text($answer));
+        self::assertSame([], $this->bans());
     }
 
     /**
