@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a1965f17c35f336535ada9441ff55cc4",
+    "content-hash": "868ce0c48af843b6212222ef7704dffe",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1226,16 +1226,16 @@
         },
         {
             "name": "jkphl/antibot",
-            "version": "v2.2.1",
+            "version": "v3.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/jkphl/antibot.git",
-                "reference": "682c595b9aac41954f67200fa66473eaa69d41e0"
+                "reference": "fdb3c87e73ee83679a3e654f5c1534a952dc748e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/jkphl/antibot/zipball/682c595b9aac41954f67200fa66473eaa69d41e0",
-                "reference": "682c595b9aac41954f67200fa66473eaa69d41e0",
+                "url": "https://api.github.com/repos/jkphl/antibot/zipball/fdb3c87e73ee83679a3e654f5c1534a952dc748e",
+                "reference": "fdb3c87e73ee83679a3e654f5c1534a952dc748e",
                 "shasum": ""
             },
             "require": {
@@ -1285,8 +1285,8 @@
                 "issues": "https://github.com/jkphl/antibot/issues",
                 "source": "https://github.com/jkphl/antibot"
             },
-            "time": "2026-11-27T15:20:11+00:00",
-            "published-time": "2026-11-27T15:26:15+00:00"
+            "time": "2026-11-28T17:01:17+00:00",
+            "published-time": "2026-11-28T17:01:26+00:00"
         },
         {
             "name": "lolli42/finediff",
