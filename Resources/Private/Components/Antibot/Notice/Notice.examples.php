@@ -19,6 +19,10 @@ return [
             'label' => 'With a contact address',
             'arguments' => ['contact' => 'hello@example.org'],
         ],
+        'quoted' => [
+            'label' => 'With a contact address in quotes',
+            'arguments' => ['contact' => '"Ada <office>"@example.org'],
+        ],
         'plain' => ['label' => 'Without a contact address', 'arguments' => []],
     ],
 ];

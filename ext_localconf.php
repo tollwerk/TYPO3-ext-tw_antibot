@@ -18,14 +18,27 @@ use TYPO3\CMS\Core\Cache\Frontend\VariableFrontend;
 
 defined('TYPO3') || die();
 
-// What is meant to expire: the fingerprints of accepted submissions. Bans are decisions and live in the database
-$GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations']['tw_antibot'] ??= [
-    'frontend' => VariableFrontend::class,
-];
+$configuration = $GLOBALS['TYPO3_CONF_VARS'] ?? null;
+if (is_array($configuration)) {
+    $system = is_array($configuration['SYS'] ?? null) ? $configuration['SYS'] : [];
+    $caching = is_array($system['caching'] ?? null) ? $system['caching'] : [];
+    $caches = is_array($caching['cacheConfigurations'] ?? null) ? $caching['cacheConfigurations'] : [];
 
-// The submission of a ban as tables of fields
-$GLOBALS['TYPO3_CONF_VARS']['SYS']['formEngine']['nodeRegistry'][1546083661] = [
-    'nodeName' => 'antibotSubmission',
-    'priority' => 40,
-    'class' => SubmissionElement::class,
-];
+    $GLOBALS['TYPO3_CONF_VARS'] = array_replace_recursive($configuration, [
+        'SYS' => [
+            // What is meant to expire, unless the installation configures the cache itself: the fingerprints of
+            // accepted submissions. Bans are decisions and live in the database
+            'caching' => ['cacheConfigurations' => [
+                'tw_antibot' => $caches['tw_antibot'] ?? ['frontend' => VariableFrontend::class],
+            ]],
+            // The submission of a ban as tables of fields
+            'formEngine' => ['nodeRegistry' => [
+                1546083661 => [
+                    'nodeName' => 'antibotSubmission',
+                    'priority' => 40,
+                    'class' => SubmissionElement::class,
+                ],
+            ]],
+        ],
+    ]);
+}

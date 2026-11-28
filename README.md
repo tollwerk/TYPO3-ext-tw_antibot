@@ -143,6 +143,23 @@ Eine Seite mit einem geschützten Formular oder seinem Hinweis kommt aus keinem 
 - **PHPUnit:** Optionen und Einstellungen, die Middleware, die Sperren und Stopwords auf SQLite, der Wächter mit echten Requests, der Adapter mit Formularen von EXT:form im Frontend und jedes Beispiel jeder Komponente.
 - **Browser:** `npm run test:browser` rendert mit `BrowserPagesTest` ein Formular mit Schutzfeldern und den Hinweis nach `var/browser` und prüft beides mit Playwright in Chromium und Firefox, mit und ohne JavaScript, und mit axe: Die Honeypots sind unsichtbar und nicht erreichbar, die Schutzfelder reisen mit dem Formular, der Hinweis wird angekündigt.
 
+## Prüfen
+
+```sh
+composer install
+npm ci
+composer check
+```
+
+`composer check` führt mit `guidelines gate` dieselben Prüfungen aus wie die Pipeline, von PHPStan und PHPCS bis zu den Tests mit PHPUnit; `npm ci` installiert vorher die Werkzeuge für JavaScript und CSS. `composer fix` behebt, was die Formatierer selbst beheben können. Die Browsertests laufen getrennt mit `npm run test:browser`, nach einmal `npx playwright install chromium firefox`.
+
+## Dokumente
+
+- [CHANGELOG.md](CHANGELOG.md): Änderungen jeder Version
+- [docs/datenschutz.md](docs/datenschutz.md): personenbezogene Daten
+- [AGENTS.md](AGENTS.md): Anweisungen für KI-Agenten
+- [tollwerk guidelines](https://code.tollwerk.net/tollwerk/guidelines): die Regeln, denen das Repository folgt
+
 ## Lizenz
 
 GPL-2.0-or-later, siehe [LICENSE.md](LICENSE.md).

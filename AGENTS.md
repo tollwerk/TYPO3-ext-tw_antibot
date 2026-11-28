@@ -19,7 +19,7 @@ Dieses Projekt übernimmt die Basis der guidelines und diese Profile, wie in `gu
 ## Regeln dieses Projekts
 
 - **Docblocks:** `@category Tollwerk`, `@package Tollwerk\TwAntibot`.
-- **Geprüfte Ordner:** `Classes`, `Configuration` und `tests`, statt `packages` und `tests` einer TYPO3-Anwendung; eine Extension hat ihren Code an der Wurzel.
+- **Geprüfte Pfade:** `Classes`, `Configuration`, `tests`, `Resources/Private/Components` und `ext_localconf.php`, statt `packages` und `tests` einer TYPO3-Anwendung; eine Extension hat ihren Code an der Wurzel.
 - **Barrierefreiheit:** Alles erfüllt mindestens WCAG 2.2 AA und funktioniert vollständig ohne JavaScript. Der Schutz verlangt von niemandem etwas: kein CAPTCHA, kein Rätsel, keine Rechenarbeit im Browser.
 - **Der Kern kennt EXT:form nicht.** Alles für EXT:form steht unter `Classes/Form` und wird nur geladen, wenn EXT:form installiert ist.
 - **Unabhängig von tw_fields.** Die Schutzfelder sind eine eigene Komponente, die in jedes Formular passt.

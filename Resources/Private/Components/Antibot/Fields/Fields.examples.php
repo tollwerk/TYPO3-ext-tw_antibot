@@ -23,7 +23,11 @@ return [
                 'fields' => [
                     ['name' => $prefix . '[email]', 'value' => '', 'type' => 'email'],
                     ['name' => $prefix . '[homepage]', 'value' => '', 'type' => 'url'],
-                    ['name' => $prefix . '[hmac]', 'value' => '9c1f2e7a4b6d8035e1a2c3f4b5d6e7f8091a2b3c', 'type' => 'hidden'],
+                    [
+                        'name' => $prefix . '[hmac]',
+                        'value' => '9c1f2e7a4b6d8035e1a2c3f4b5d6e7f8091a2b3c',
+                        'type' => 'hidden',
+                    ],
                     ['name' => $prefix . '[ts]', 'value' => '1795000000', 'type' => 'hidden'],
                 ],
             ],

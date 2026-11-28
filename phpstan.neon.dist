@@ -6,3 +6,5 @@ parameters:
     - Classes
     - Configuration
     - tests
+    - Resources/Private/Components
+    - ext_localconf.php

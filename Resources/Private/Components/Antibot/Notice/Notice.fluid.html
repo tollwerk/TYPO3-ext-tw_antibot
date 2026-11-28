@@ -3,5 +3,10 @@
 <div class="AntibotNotice{f:if(condition: class, then: ' {class}')}" role="alert">
     <p class="AntibotNotice__heading"><strong><f:translate key="tw_antibot.messages:notice.heading" /></strong></p>
     <p><f:translate key="tw_antibot.messages:notice.explanation" /></p>
-    <f:if condition="{contact}"><f:variable name="link"><a href="mailto:{contact}">{contact}</a></f:variable><p><f:format.raw><f:translate key="tw_antibot.messages:notice.contact" arguments="{0: link}" /></f:format.raw></p></f:if>
+    <f:if condition="{contact}">
+        <f:variable name="address">{contact -> f:format.htmlspecialchars()}</f:variable>
+        <f:variable name="link"><a href="mailto:{address}">{address}</a></f:variable>
+        <f:comment>The link holds the address escaped above, and the translation is the text of the extension</f:comment>
+        <p><f:format.raw><f:translate key="tw_antibot.messages:notice.contact" arguments="{0: link}" /></f:format.raw></p>
+    </f:if>
 </div>

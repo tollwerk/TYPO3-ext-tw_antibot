@@ -128,4 +128,25 @@ final class ComponentExamplesTest extends FunctionalTestCase
         self::assertNull($plain->querySelector('a'));
         self::assertCount(2, $plain->querySelectorAll('p'));
     }
+
+    /**
+     * An address with quotes and angle brackets stays an address: in the link and its text
+     *
+     * @return void
+     *
+     * @throws ContainerExceptionInterface If a service is missing
+     * @throws UnexpectedValueException If an example is missing
+     */
+    #[Test]
+    public function theNoticeEscapesTheContactAddress(): void
+    {
+        $html = $this->get(ExampleRenderer::class)->render('twc:antibot.notice', 'quoted');
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><html lang="en"><body>' . $html, LIBXML_NOERROR);
+
+        $link = $document->querySelector('a');
+        self::assertInstanceOf(Element::class, $link);
+        self::assertSame('mailto:"Ada <office>"@example.org', $link->getAttribute('href'));
+        self::assertSame('"Ada <office>"@example.org', $link->textContent);
+        self::assertNull($document->querySelector('office'));
+    }
 }

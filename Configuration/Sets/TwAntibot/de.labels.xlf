@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" target-language="de" datatype="plaintext" original="EXT:tw_antibot/Configuration/Sets/TwAntibot/labels.xlf" product-name="tw_antibot">
+        <header/>
+        <body>
+            <trans-unit id="label" resname="label">
+                <source>Spam protection</source>
+                <target state="translated">Spamschutz</target>
+            </trans-unit>
+            <trans-unit id="categories.twAntibot" resname="categories.twAntibot">
+                <source>Spam protection</source>
+                <target state="translated">Spamschutz</target>
+            </trans-unit>
+            <trans-unit id="categories.twAntibot.time" resname="categories.twAntibot.time">
+                <source>Times</source>
+                <target state="translated">Zeiten</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.storage" resname="settings.twAntibot.storage">
+                <source>Folder for bans</source>
+                <target state="translated">Ordner für Sperren</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.storage" resname="settings.description.twAntibot.storage">
+                <source>Folder in which a ban is recorded with the submission that caused it</source>
+                <target state="translated">Ordner, in dem eine Sperre mit der Einsendung gespeichert wird, die sie ausgelöst hat</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.contact" resname="settings.twAntibot.contact">
+                <source>Contact address</source>
+                <target state="translated">Kontaktadresse</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.contact" resname="settings.description.twAntibot.contact">
+                <source>Email address offered to a visitor whose form is closed; empty for the contact address for mails</source>
+                <target state="translated">Mailadresse, die einer Person angeboten wird, deren Formular geschlossen ist; leer für die Kontaktadresse der Mails</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.ban" resname="settings.twAntibot.ban">
+                <source>Ban after a refusal</source>
+                <target state="translated">Nach einer Ablehnung sperren</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.ban" resname="settings.description.twAntibot.ban">
+                <source>Whether a refused submission bans the visitor, until the ban ends or someone deletes it; a form may decide otherwise</source>
+                <target state="translated">Ob eine abgelehnte Einsendung die Person sperrt, bis die Sperre endet oder jemand sie löscht; ein Formular kann anders entscheiden</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.banPeriod" resname="settings.twAntibot.banPeriod">
+                <source>Length of a ban</source>
+                <target state="translated">Dauer einer Sperre</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.banPeriod" resname="settings.description.twAntibot.banPeriod">
+                <source>Seconds a ban lasts; 0 until someone deletes it</source>
+                <target state="translated">Sekunden, die eine Sperre dauert; 0, bis jemand sie löscht</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.methods" resname="settings.twAntibot.methods">
+                <source>Order of request methods</source>
+                <target state="translated">Reihenfolge der Methoden</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.methods" resname="settings.description.twAntibot.methods">
+                <source>Methods a form is first loaded and then sent with, such as GET-POST; empty for any</source>
+                <target state="translated">Methoden, mit denen ein Formular erst geladen und dann gesendet wird, etwa GET-POST; leer für jede</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.duplicateLifetime" resname="settings.twAntibot.duplicateLifetime">
+                <source>Memory for content</source>
+                <target state="translated">Gedächtnis für Inhalte</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.duplicateLifetime" resname="settings.description.twAntibot.duplicateLifetime">
+                <source>Seconds the content of an accepted submission is remembered, in forms that refuse repeated content</source>
+                <target state="translated">Sekunden, die der Inhalt einer angenommenen Einsendung gemerkt wird, in Formularen, die wiederholte Inhalte ablehnen</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.time.minimum" resname="settings.twAntibot.time.minimum">
+                <source>Shortest time</source>
+                <target state="translated">Kürzeste Zeit</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.time.minimum" resname="settings.description.twAntibot.time.minimum">
+                <source>Seconds a form must be open before it may be sent</source>
+                <target state="translated">Sekunden, die ein Formular offen sein muss, bevor es gesendet werden darf</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.time.maximum" resname="settings.twAntibot.time.maximum">
+                <source>Longest time</source>
+                <target state="translated">Längste Zeit</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.time.maximum" resname="settings.description.twAntibot.time.maximum">
+                <source>Seconds a form stays valid</source>
+                <target state="translated">Sekunden, die ein Formular gültig bleibt</target>
+            </trans-unit>
+            <trans-unit id="settings.twAntibot.time.followup" resname="settings.twAntibot.time.followup">
+                <source>Time for a second attempt</source>
+                <target state="translated">Zeit für einen zweiten Versuch</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.time.followup" resname="settings.description.twAntibot.time.followup">
+                <source>Seconds a form must be open again before it may be sent after an error</source>
+                <target state="translated">Sekunden, die ein Formular nach einem Fehler wieder offen sein muss, bevor es gesendet werden darf</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

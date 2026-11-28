@@ -27,6 +27,8 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - Der Adapter für EXT:form beurteilt nur Einsendungen, die EXT:form verarbeitet.
 - Eine Sperre speichert nur, was das Formular unter seinem Scope gesendet hat, ohne Passwörter.
 - Logs nennen weder die Adresse eines Clients noch die Session; die Meldungen der Bibliothek zum Debuggen entfallen.
+- Die Einstellungen der Site sind in `labels.xlf` beschriftet, auch auf Deutsch.
+- Der Hinweis maskiert die Kontaktadresse in Link und Linktext; eine Adresse mit Anführungszeichen oder spitzen Klammern zerbrach das Markup.
 
 ### Entfernt
 

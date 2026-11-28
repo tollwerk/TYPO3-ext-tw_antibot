@@ -34,7 +34,7 @@ namespace Tollwerk\TwAntibot\Protection;
  * - ban: whether a refused submission bans the client
  * - secrets: fields whose values the record of a ban leaves out, such as passwords
  *
- * @phpstan-type Plausibility array<string, array<string, int>>
+ * @phpstan-type Plausibility array<string, array<string, integer>>
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot

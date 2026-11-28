@@ -3,6 +3,8 @@
     <file>Classes</file>
     <file>Configuration</file>
     <file>tests</file>
+    <file>Resources/Private/Components</file>
+    <file>ext_localconf.php</file>
     <arg name="extensions" value="php"/>
     <arg name="colors"/>
     <arg value="sp"/>
