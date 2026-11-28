@@ -17,7 +17,8 @@ use Tollwerk\TwAntibot\Http\KeepProtectedPagesPrivate;
 
 return [
     'frontend' => [
-        // Outside the rendering of the page, so that its headers come last
+        // Outside the rendering of the page, so that its headers come last; a response propagated out of the rendering
+        // passes through it as an exception and gets them all the same
         'tollwerk/tw-antibot/keep-protected-pages-private' => [
             'target' => KeepProtectedPagesPrivate::class,
             'after' => ['typo3/cms-frontend/site'],

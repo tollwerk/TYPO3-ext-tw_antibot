@@ -22,6 +22,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Tollwerk\TwAntibot\Protection\ProtectedPage;
+use TYPO3\CMS\Core\Http\PropagateResponseException;
 
 /**
  * Keeps a page with protective fields out of every cache on the way to the visitor
@@ -32,6 +33,9 @@ use Tollwerk\TwAntibot\Protection\ProtectedPage;
  * "Cache-Control: private, no-store" itself; this middleware makes sure of the header and adds an expiry in the past,
  * because a web server that gives PHP responses a default lifetime, such as with ExpiresDefault of Apache, leaves only
  * a response alone that names its expiry.
+ *
+ * A response may also come as a PropagateResponseException out of the rendering, as with throwStatus() of Extbase,
+ * which a middleware of the core turns into the response further out. It goes on with the headers.
  *
  * @category  Tollwerk
  * @package   Tollwerk\TwAntibot
@@ -58,11 +62,31 @@ final readonly class KeepProtectedPagesPrivate implements MiddlewareInterface
      * @return ResponseInterface
      *
      * @throws InvalidArgumentException If a header is invalid
+     * @throws PropagateResponseException If the rendering answers with it, with the headers
      */
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $response = $handler->handle($request);
+        try {
+            $response = $handler->handle($request);
+        } catch (PropagateResponseException $exception) {
+            throw new PropagateResponseException($this->private($exception->getResponse()), $exception->getCode());
+        }
+
+        return $this->private($response);
+    }
+
+    /**
+     * A response with the headers, if the page carries protective fields
+     *
+     * @param ResponseInterface $response Response
+     *
+     * @return ResponseInterface
+     *
+     * @throws InvalidArgumentException If a header is invalid
+     */
+    private function private(ResponseInterface $response): ResponseInterface
+    {
         if (!$this->page->isProtected()) {
             return $response;
         }

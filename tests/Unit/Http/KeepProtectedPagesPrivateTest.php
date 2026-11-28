@@ -16,14 +16,11 @@ declare(strict_types=1);
 namespace Tollwerk\TwAntibot\Tests\Unit\Http;
 
 use InvalidArgumentException;
-use Override;
 use PHPUnit\Framework\Attributes\Test;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
 use Tollwerk\TwAntibot\Http\KeepProtectedPagesPrivate;
 use Tollwerk\TwAntibot\Protection\ProtectedPage;
-use TYPO3\CMS\Core\Http\Response;
+use Tollwerk\TwAntibot\Tests\Support\CachedPageHandler;
+use TYPO3\CMS\Core\Http\PropagateResponseException;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
@@ -45,13 +42,14 @@ final class KeepProtectedPagesPrivateTest extends UnitTestCase
      * @return void
      *
      * @throws InvalidArgumentException If a header is invalid
+     * @throws PropagateResponseException If the handler propagates its response, which it does not
      */
     #[Test]
     public function aPageWithoutFieldsKeepsItsHeaders(): void
     {
         $page = new ProtectedPage();
         $request = new ServerRequest('http://localhost/');
-        $response = new KeepProtectedPagesPrivate($page)->process($request, $this->handler());
+        $response = new KeepProtectedPagesPrivate($page)->process($request, new CachedPageHandler());
 
         self::assertSame('public, max-age=86400', $response->getHeaderLine('Cache-Control'));
         self::assertFalse($response->hasHeader('Expires'));
@@ -63,6 +61,7 @@ final class KeepProtectedPagesPrivateTest extends UnitTestCase
      * @return void
      *
      * @throws InvalidArgumentException If a header is invalid
+     * @throws PropagateResponseException If the handler propagates its response, which it does not
      */
     #[Test]
     public function aPageWithFieldsIsPrivateAndExpired(): void
@@ -70,34 +69,32 @@ final class KeepProtectedPagesPrivateTest extends UnitTestCase
         $page = new ProtectedPage();
         $page->mark();
         $request = new ServerRequest('http://localhost/');
-        $response = new KeepProtectedPagesPrivate($page)->process($request, $this->handler());
+        $response = new KeepProtectedPagesPrivate($page)->process($request, new CachedPageHandler());
 
         self::assertSame('private, no-store', $response->getHeaderLine('Cache-Control'));
         self::assertSame('Thu, 01 Jan 1970 00:00:00 GMT', $response->getHeaderLine('Expires'));
     }
 
     /**
-     * Handler that answers with a page for a day in every cache
+     * A response propagated out of the rendering, as from throwStatus() of Extbase, goes on with the headers
      *
-     * @return RequestHandlerInterface
+     * @return void
+     *
+     * @throws InvalidArgumentException If a header is invalid
      */
-    private function handler(): RequestHandlerInterface
+    #[Test]
+    public function aPropagatedResponseIsPrivateToo(): void
     {
-        return new class implements RequestHandlerInterface {
-            /**
-             * Answer with a page for a day in every cache
-             *
-             * @param ServerRequestInterface $request Request
-             *
-             * @return ResponseInterface
-             *
-             * @throws InvalidArgumentException If a header is invalid
-             */
-            #[Override]
-            public function handle(ServerRequestInterface $request): ResponseInterface
-            {
-                return new Response()->withHeader('Cache-Control', 'public, max-age=86400');
-            }
-        };
+        $page = new ProtectedPage();
+        $page->mark();
+        $request = new ServerRequest('http://localhost/');
+        try {
+            new KeepProtectedPagesPrivate($page)->process($request, new CachedPageHandler(true));
+            self::fail('The response goes on as an exception');
+        } catch (PropagateResponseException $exception) {
+            self::assertSame(403, $exception->getCode());
+            self::assertSame('private, no-store', $exception->getResponse()->getHeaderLine('Cache-Control'));
+            self::assertSame('Thu, 01 Jan 1970 00:00:00 GMT', $exception->getResponse()->getHeaderLine('Expires'));
+        }
     }
 }

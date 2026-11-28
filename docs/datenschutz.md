@@ -7,7 +7,7 @@
 Eine abgelehnte Einsendung sperrt den Client, wenn das Formular es so will. Der Datensatz der Sperre in der Tabelle `tx_twantibot_domain_model_blacklist` enthält:
 
 - **die IP-Adresse des Clients,** die TYPO3 hinter den Proxys auflöst, denen es vertraut, damit weitere Aufrufe von dort den Hinweis bekommen;
-- **die Einsendung,** also was das Formular unter seinem Scope gesendet hat, etwa Name, Mailadresse und Nachricht, damit eine Redakteurin beurteilen kann, ob ein Mensch oder eine Maschine sie geschickt hat. Die Werte der Felder unter `secrets` fehlen, beim Adapter für EXT:form auch die aller Passwortfelder;
+- **die Einsendung,** also was das Formular unter seinem Scope gesendet hat, etwa Name, Mailadresse und Nachricht, damit die Redaktion beurteilen kann, ob ein Mensch oder eine Maschine sie geschickt hat. Die Werte der Felder unter `secrets` fehlen, beim Adapter für EXT:form auch die aller Passwortfelder;
 - **den Grund der Ablehnung** und die Zeiten von Beginn und Ende.
 
 Der Datensatz wird gelöscht, wenn die Sperre endet, spätestens nach `twAntibot.banPeriod`, oder sobald jemand ihn im Backend löscht. Mit `banPeriod` 0 bleibt er, bis jemand ihn löscht. Ein Formular mit `ban: false` legt keine Sperren an.

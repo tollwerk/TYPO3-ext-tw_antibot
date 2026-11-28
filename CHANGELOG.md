@@ -47,6 +47,10 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - Sperren gelten nur im Ordner ihrer Site, und der Unique Key umfasst den Ordner. Ohne Ordner wird niemand mehr gesperrt, und das Log warnt; bisher landeten Sperren an der Wurzel des Seitenbaums, wo die Redaktion sie nicht aufheben konnte. Sperren an der Wurzel aus früheren Versionen gelten nicht mehr.
 - Sperren der Art „Wert eines Felds“ wirken: Die neue Option `bannedValues` nennt die Felder, in denen sie gelten. Die Arten sind das Enum `BanKind`, statt der Konstanten `BanStore::ADDRESS` und `BanStore::VALUE`.
 - Zwei gleichzeitige Sperren derselben Adresse werfen keine Exception mehr.
+- Zeit und Sperren nehmen die echte Zeit des Requests aus `RequestClock`, nicht den Aspekt `date` des Contexts: Eine Vorschau mit `ADMCMD_simTime` löschte alle Sperren, die vor der simulierten Zeit enden, und sperrte die Redaktion, die das Formular zum Test absandte. `GuardFactory` nimmt `RequestClock` und `Secret` statt `Context`.
+- Ohne Encryption Key wirft die Extension `MissingSecretException`, statt die Felder mit einem leeren Schlüssel zu signieren.
+- Eine Antwort, die als `PropagateResponseException` aus dem Rendern kommt, bekommt die Header gegen Caches ebenfalls.
+- Stopwords lassen sich wieder auf jeder Seite anlegen, nicht nur in Ordnern.
 - Der Hinweis hat kein `role="alert"` mehr, das beim Laden einer Seite niemand ansagt, sondern bekommt mit `autofocus` den Fokus. Er hat eine echte Überschrift, deren Ebene die Option `level` und das Argument `level` nennen, und im Adapter die Kennung des Formulars, zu der dessen Action springt. Die Klassen nimmt der Adapter aus `fluidAdditionalAttributes.class`, statt aus `elementClassAttribute`, das ein Formular nie hat.
 - Eine Sperre kürzt die gespeicherte Einsendung; ein Fehler der Datenbank beim Sperren lässt die Ablehnung bestehen und steht im Log.
 

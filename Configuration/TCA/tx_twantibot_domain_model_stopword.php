@@ -27,6 +27,8 @@ return [
         'default_sortby' => 'term',
         // A disabled stopword takes no part, so that an editor can try out whether a term causes trouble
         'enablecolumns' => ['disabled' => 'hidden'],
+        // A stopword holds in the whole installation, wherever it lies, so it may lie on any page
+        'security' => ['ignorePageTypeRestriction' => true],
         'typeicon_classes' => ['default' => 'tw-antibot-stopword'],
     ],
     'types' => [

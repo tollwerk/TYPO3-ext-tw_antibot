@@ -18,6 +18,10 @@ services:
       # Created by the FormEngine for each field
       - '../Classes/Backend/SubmissionElement.php'
 
+  # Created when a guard is first needed, so that the encryption key stays out of the cache of the container
+  Tollwerk\TwAntibot\Protection\Secret:
+    factory: ['Tollwerk\TwAntibot\Protection\Secret', 'fromConfiguration']
+
   cache.tw_antibot:
     class: TYPO3\CMS\Core\Cache\Frontend\FrontendInterface
     factory: ['@TYPO3\CMS\Core\Cache\CacheManager', 'getCache']

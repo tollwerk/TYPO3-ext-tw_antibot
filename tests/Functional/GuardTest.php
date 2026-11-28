@@ -24,27 +24,31 @@ use Override;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Tollwerk\TwAntibot\Exception\MissingSecretException;
 use Tollwerk\TwAntibot\Protection\Guard;
 use Tollwerk\TwAntibot\Protection\GuardFactory;
 use Tollwerk\TwAntibot\Protection\ProtectedPage;
+use Tollwerk\TwAntibot\Protection\Secret;
 use Tollwerk\TwAntibot\Protection\Verdict;
 use Tollwerk\TwAntibot\Store\BanKind;
 use Tollwerk\TwAntibot\Store\BanStore;
 use Tollwerk\TwAntibot\Store\CacheStore;
 use Tollwerk\TwAntibot\Store\StopwordList;
 use Tollwerk\TwAntibot\Tests\Support\CollectingLogger;
+use Tollwerk\TwAntibot\Tests\Support\SessionUser;
 use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Cache\Exception\NoSuchCacheException;
+use TYPO3\CMS\Core\Clock\RequestClock;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\DateTimeAspect;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Exception as CoreException;
 use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Session\UserSession;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteSettings;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Frontend\Authentication\FrontendUserAuthentication;
 use TYPO3\CMS\Frontend\Cache\CacheInstruction;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
@@ -121,11 +125,39 @@ final class GuardTest extends FunctionalTestCase
     private int $storage = 3;
 
     /**
+     * Seconds that a preview moves the time of the context ahead, as with ADMCMD_simTime
+     *
+     * @var integer
+     */
+    private int $simulated = 0;
+
+    /**
+     * Secret the fields are signed with
+     *
+     * @var Secret
+     */
+    private Secret $secret;
+
+    /**
      * Logger of the guards; none if null
      *
      * @var CollectingLogger|null
      */
     private ?CollectingLogger $logger = null;
+
+    /**
+     * Set up the secret of the tests
+     *
+     * @return void
+     *
+     * @throws MissingSecretException If the secret is empty, which it is not
+     */
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->secret = new Secret('secret of the tests');
+    }
 
     /**
      * The fields are a hidden field and two honeypots under the names of the form, and their page stays out of caches
@@ -409,6 +441,31 @@ final class GuardTest extends FunctionalTestCase
     }
 
     /**
+     * A preview with a simulated time moves neither the clock of the fields nor the ends of bans
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aSimulatedTimeMovesNothing(): void
+    {
+        $guard = $this->submit(['message' => 'Hello'], self::OPTIONS, ['homepage' => 'https://spam.example.org/']);
+        self::assertSame(Verdict::Refused, $guard->judge());
+
+        $this->simulated = 45 * 86400;
+        self::assertTrue($this->guard($this->request('GET'), self::OPTIONS)->isBanned(), 'The ban stays');
+        self::assertCount(1, $this->bans());
+
+        $this->storage = 4;
+        self::assertSame(Verdict::Accepted, $this->submit(['message' => 'Hello'], self::OPTIONS)->judge());
+    }
+
+    /**
      * Without a folder for the bans a submission is refused all the same, without a ban, and with a warning
      *
      * @return void
@@ -634,6 +691,7 @@ final class GuardTest extends FunctionalTestCase
      *
      * @return void
      *
+     * @throws CoreException If the visitor cannot be created
      * @throws AntibotArgumentException If a field has an invalid name
      * @throws InvalidArgumentException If the request is invalid
      * @throws NoSuchCacheException If the cache is missing
@@ -642,8 +700,7 @@ final class GuardTest extends FunctionalTestCase
     #[Test]
     public function aFormMayLeaveOutTheSession(): void
     {
-        $user = self::createStub(FrontendUserAuthentication::class);
-        $user->method('getSession')->willReturn(UserSession::createFromRecord('session-of-ada', ['ses_id' => 'x']));
+        $user = new SessionUser(UserSession::createFromRecord('session-of-ada', ['ses_id' => 'x']));
         $visitor = self::request('GET')->withAttribute('frontend.user', $user);
 
         $anonymous = self::request('GET');
@@ -790,15 +847,16 @@ final class GuardTest extends FunctionalTestCase
     private function factory(LoggerInterface $logger): GuardFactory
     {
         $this->page = new ProtectedPage();
-        GeneralUtility::makeInstance(Context::class)
-            ->setAspect('date', new DateTimeAspect(new DateTimeImmutable()->setTimestamp($this->now)));
+        $simulated = new DateTimeImmutable()->setTimestamp($this->now + $this->simulated);
+        GeneralUtility::makeInstance(Context::class)->setAspect('date', new DateTimeAspect($simulated));
         $connectionPool = GeneralUtility::makeInstance(ConnectionPool::class);
 
         return new GuardFactory(
             $connectionPool,
             new CacheStore(GeneralUtility::makeInstance(CacheManager::class)->getCache('tw_antibot')),
             new StopwordList($connectionPool),
-            GeneralUtility::makeInstance(Context::class),
+            new RequestClock(new DateTimeImmutable()->setTimestamp($this->now)),
+            $this->secret,
             $this->page,
             $logger,
         );

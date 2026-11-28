@@ -1,6 +1,6 @@
 # tw_antibot
 
-Spamschutz ohne CAPTCHA für TYPO3 14. Die Extension entscheidet **auf dem Server**, ob eine Einsendung von einem Menschen oder einer Maschine kommt. Sie verlangt von niemandem einen Beweis: kein Rätsel, keine Bilder mit Ampeln, keine Rechenarbeit im Hintergrund. Jede Abfrage dieser Art lädt das Spamproblem des Betreibers bei den Menschen ab, für die das Formular da ist, und keine ist vollständig barrierefrei. Was die Prüfungen durchlassen, trägt der Betreiber, nicht die Person vor dem Formular.
+Spamschutz ohne CAPTCHA für TYPO3 14. Die Extension entscheidet **auf dem Server**, ob eine Einsendung von einem Menschen oder einer Maschine kommt. Sie verlangt von niemandem einen Beweis: kein Rätsel, keine Bilder mit Ampeln, keine Rechenarbeit im Hintergrund. Jede Abfrage dieser Art lädt das Spamproblem derer, die die Website betreiben, bei den Menschen ab, für die das Formular da ist, und keine ist vollständig barrierefrei. Was die Prüfungen durchlassen, tragen die Betreibenden, nicht die Person vor dem Formular.
 
 Die Prüfungen macht [jkphl/antibot](https://packagist.org/packages/jkphl/antibot), das TYPO3 nicht kennt. `tw_antibot` verbindet es mit TYPO3: Schutzfelder als Komponente, Sperren als Datensätze, Stopwords im Backend und ein Adapter für EXT:form.
 
@@ -26,6 +26,8 @@ Um ein geschütztes Formular passiert dreierlei, und nichts davon sieht die Pers
 - **Eine Einsendung wird beurteilt, bevor das Formular sie verarbeitet.** Erst die Schutzfelder, dann der Inhalt, und der nur, wenn die Felder bestanden: Sonst ersparte ein wiederholter Inhalt einem Bot die Sperre. Eine Einsendung ohne Schutzfelder gilt als abgelehnt: Es gab nichts zu prüfen, und sie durchzulassen ließe jede Maschine durch, die die Felder weglässt.
 - **Eine abgelehnte Einsendung bekommt einen Hinweis an Stelle des Formulars.** Will das Formular es so, wird die Adresse des Clients gesperrt, die Einsendung aufgezeichnet, und jeder weitere Aufruf zeigt den Hinweis, bis die Sperre endet oder jemand den Datensatz löscht.
 - **Eine abgelaufene Einsendung kommt zurück.** War das Formular länger offen als `time.maximum`, oder kommt es mit den Feldern einer anderen Session oder einer früheren Konfiguration, zeigt es sich wieder mit den Eingaben, frischen Schutzfeldern und einer Erklärung, die den Fokus bekommt. Niemand wird gesperrt; die Signatur prüft die Bibliothek vor der Zeit, eine Fälschung läuft also nicht ab. Wer das Formular schneller sendet, als ein Mensch es kann, wird weiter abgelehnt.
+
+Die Zeit der Prüfungen und der Sperren ist die echte Zeit des Requests. Eine Vorschau mit simulierter Zeit aus dem Backend ändert weder die Zeit der Schutzfelder noch das Ende einer Sperre. Signiert werden die Felder mit dem Encryption Key von TYPO3; fehlt er, wirft die Extension eine Exception, statt mit einem leeren Schlüssel zu signieren, mit dem sich die Felder von außen berechnen ließen.
 
 Es zählt nur eine Session, die die Person mitbringt. Für einen anonymen Besuch beginnt TYPO3 in jedem Request eine neue; ohne Session hängen die Namen vom Rest ab, und die Prüfungen von Zeit, Honeypots und Signatur gelten weiter.
 
@@ -165,7 +167,7 @@ Eine Sperre endet nach `twAntibot.banPeriod`. Ihr Datensatz wird dann **gelösch
 
 ## Caching
 
-Eine Seite mit einem geschützten Formular oder seinem Hinweis kommt aus keinem Cache, weder aus dem von TYPO3 noch aus dem eines Browsers oder Proxys: Sie trägt `Cache-Control: private, no-store` und ein abgelaufenes `Expires`. Die Felder gehören einer Person und tragen ihre Zeit; aus einem Cache bekäme jeder die Felder des ersten Besuchs, oder den Hinweis eines gesperrten Clients. Das gilt auch für einen Wächter, den eine Middleware erzeugt, bevor TYPO3 die Seite kennt. Alle anderen Seiten behalten ihr Caching.
+Eine Seite mit einem geschützten Formular oder seinem Hinweis kommt aus keinem Cache, weder aus dem von TYPO3 noch aus dem eines Browsers oder Proxys: Sie trägt `Cache-Control: private, no-store` und ein abgelaufenes `Expires`. Die Felder gehören einer Person und tragen ihre Zeit; aus einem Cache bekämen alle die Felder des ersten Besuchs, oder den Hinweis eines gesperrten Clients. Das gilt auch für einen Wächter, den eine Middleware erzeugt, bevor TYPO3 die Seite kennt, und für eine Antwort, die als `PropagateResponseException` aus dem Rendern kommt, etwa von `throwStatus()` in Extbase. Alle anderen Seiten behalten ihr Caching.
 
 ## Tests
 

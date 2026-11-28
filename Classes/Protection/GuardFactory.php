@@ -35,7 +35,7 @@ use Tollwerk\TwAntibot\Exception\InvalidOptionException;
 use Tollwerk\TwAntibot\Store\BanStore;
 use Tollwerk\TwAntibot\Store\CacheStore;
 use Tollwerk\TwAntibot\Store\StopwordList;
-use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Clock\RequestClock;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Site\Entity\Site;
@@ -84,7 +84,8 @@ final class GuardFactory
      * @param ConnectionPool  $connectionPool Connections to the database, for the bans
      * @param CacheStore      $cacheStore     Fingerprints of accepted submissions
      * @param StopwordList    $stopwords      Stopwords
-     * @param Context         $context        Context, for the time of the request
+     * @param RequestClock    $clock          Clock of TYPO3, at the start of the request
+     * @param Secret          $secret         Secret the protective fields are signed with
      * @param ProtectedPage   $page           Whether the page carries protective fields
      * @param LoggerInterface $logger         Logger
      */
@@ -92,7 +93,8 @@ final class GuardFactory
         private readonly ConnectionPool $connectionPool,
         private readonly CacheStore $cacheStore,
         private readonly StopwordList $stopwords,
-        private readonly Context $context,
+        private readonly RequestClock $clock,
+        private readonly Secret $secret,
         private readonly ProtectedPage $page,
         private readonly LoggerInterface $logger,
     ) {}
@@ -138,7 +140,7 @@ final class GuardFactory
             ]);
         }
 
-        $clock = new ContextClock($this->context);
+        $clock = new RequestTime($this->clock);
         $banStore = new BanStore($this->connectionPool, $settings->storage, $settings->banPeriod, $clock->now());
 
         $antibot = $this->antibot($options->session ? $this->session($request) : '', $form, $clock, $scope);
@@ -187,7 +189,7 @@ final class GuardFactory
      *
      * @param string       $unique Session the names of the fields depend on; empty for none
      * @param string       $form   Name of the form
-     * @param ContextClock $clock  Clock
+     * @param RequestTime  $clock  Clock
      * @param list<string> $scope  Names the form submits its fields under
      *
      * @return Antibot
@@ -195,11 +197,11 @@ final class GuardFactory
      * @throws InvalidArgumentException If the scope is invalid
      * @throws RuntimeException If the instance is set up already
      */
-    private function antibot(string $unique, string $form, ContextClock $clock, array $scope): Antibot
+    private function antibot(string $unique, string $form, RequestTime $clock, array $scope): Antibot
     {
         $antibot = new Antibot($unique, $form);
         $antibot->setClock($clock);
-        $antibot->setSecret($this->secret());
+        $antibot->setSecret($this->secret->key);
         $antibot->setLogger(new LibraryLogger($this->logger));
         if ([] !== $scope) {
             $antibot->setParameterScope(...$scope);
@@ -371,19 +373,5 @@ final class GuardFactory
             : ($request->getServerParams()['REMOTE_ADDR'] ?? null);
 
         return \is_string($address) && '' !== $address ? $address : null;
-    }
-
-    /**
-     * Encryption key of the installation
-     *
-     * @return string
-     */
-    private function secret(): string
-    {
-        $configuration = $GLOBALS['TYPO3_CONF_VARS'] ?? null;
-        $system = \is_array($configuration) ? $configuration['SYS'] ?? null : null;
-        $key = \is_array($system) ? $system['encryptionKey'] ?? null : null;
-
-        return \is_string($key) ? $key : '';
     }
 }

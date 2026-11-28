@@ -99,7 +99,7 @@ final class BanStore implements ExpiringStoreInterface
     #[Override]
     public function has(string $key): bool
     {
-        return null !== $this->find($key, true);
+        return null !== $this->find($key);
     }
 
     /**
@@ -121,8 +121,8 @@ final class BanStore implements ExpiringStoreInterface
     /**
      * Ban a subject, with the reason and the submission
      *
-     * The record of an ended ban of the same subject is taken over; the folder holds one record per subject. Two
-     * requests that ban the same subject at the same time find no record, and the second one fails to add its own.
+     * The records of ended bans are deleted before, so the folder holds one record per subject. Two requests that ban
+     * the same subject at the same time both find none, and the second one fails to add its own.
      *
      * @param string $key    Subject
      * @param string $reason Reason
@@ -147,14 +147,7 @@ final class BanStore implements ExpiringStoreInterface
             'data' => $data,
             'endtime' => $this->period > 0 ? $this->now + $this->period : 0,
         ];
-        $existing = $this->find($key, false);
         $connection = $this->connectionPool->getConnectionForTable(self::TABLE);
-        if (null !== $existing) {
-            $connection->update(self::TABLE, $values, ['uid' => $existing]);
-
-            return true;
-        }
-
         try {
             $connection->insert(self::TABLE, $values + ['pid' => $this->storage, 'crdate' => $this->now]);
         } catch (UniqueConstraintViolationException) {
@@ -227,16 +220,15 @@ final class BanStore implements ExpiringStoreInterface
     }
 
     /**
-     * Record of a subject
+     * Record of the ban of a subject that has not ended
      *
-     * @param string  $key    Subject
-     * @param boolean $active Whether only a ban that has not ended counts
+     * @param string $key Subject
      *
      * @return integer|null Uid of the record; null if there is none
      *
      * @throws DBALException If the database fails
      */
-    private function find(string $key, bool $active): ?int
+    private function find(string $key): ?int
     {
         $subject = $this->parse($key);
         if (null === $subject || !$this->hasFolder()) {
@@ -252,13 +244,11 @@ final class BanStore implements ExpiringStoreInterface
                 $query->expr()->eq('property', $query->createNamedParameter($subject[0]->value, Connection::PARAM_INT)),
                 $query->expr()->eq('value', $query->createNamedParameter($subject[1])),
             )
-            ->setMaxResults(1);
-        if ($active) {
-            $query->andWhere($query->expr()->or(
+            ->andWhere($query->expr()->or(
                 $query->expr()->eq('endtime', $query->createNamedParameter(0, Connection::PARAM_INT)),
                 $query->expr()->gt('endtime', $query->createNamedParameter($this->now, Connection::PARAM_INT)),
-            ));
-        }
+            ))
+            ->setMaxResults(1);
 
         $uid = $query->executeQuery()->fetchOne();
 
