@@ -31,6 +31,7 @@ use Tollwerk\TwAntibot\Exception\InvalidOptionException;
  * - parameterSet: {expected: field names, tolerateUnexpected: bool, requireComplete: bool}
  * - duplicates: {parameters: fields, lifetime: seconds}
  * - stopwords: {parameters: fields}
+ * - bannedValues: {parameters: fields}, whose values are checked against the bans of values
  * - methods: order of request methods, such as "GET-POST"
  * - times: {minimum, maximum, followup} in seconds
  * - ban: whether a refused submission bans the client
@@ -79,6 +80,7 @@ final readonly class Options
         'parameterSet' => ['expected', 'tolerateUnexpected', 'requireComplete'],
         'duplicates' => ['parameters', 'lifetime'],
         'stopwords' => ['parameters'],
+        'bannedValues' => ['parameters'],
         'methods' => [],
         'times' => ['minimum', 'maximum', 'followup'],
         'ban' => [],
@@ -91,7 +93,7 @@ final readonly class Options
      *
      * @var list<string>
      */
-    private const array MAPS = ['links', 'equality', 'parameterSet', 'duplicates', 'stopwords'];
+    private const array MAPS = ['links', 'equality', 'parameterSet', 'duplicates', 'stopwords', 'bannedValues'];
 
     /**
      * Constructor
@@ -108,6 +110,7 @@ final readonly class Options
      * @param list<string>          $duplicates         Fields whose content must not repeat an earlier submission
      * @param integer               $duplicateLifetime  Seconds an accepted submission is remembered
      * @param list<string>          $stopwords          Fields that must not carry a stopword
+     * @param list<string>          $bannedValues       Fields that must not carry a banned value
      * @param string                $methods            Order of request methods, such as "GET-POST"; any if empty
      * @param integer               $minimum            Seconds before a form may come back
      * @param integer               $maximum            Seconds a form stays valid
@@ -131,6 +134,7 @@ final readonly class Options
         public array $duplicates = [],
         public int $duplicateLifetime = 86400,
         public array $stopwords = [],
+        public array $bannedValues = [],
         public string $methods = 'GET-POST',
         public int $minimum = 3,
         public int $maximum = 3600,
@@ -156,6 +160,7 @@ final readonly class Options
             ...$this->expected,
             ...$this->duplicates,
             ...$this->stopwords,
+            ...$this->bannedValues,
         ];
     }
 
@@ -209,6 +214,7 @@ final readonly class Options
                 'duplicates.lifetime',
             ),
             stopwords: self::names(self::map($options['stopwords'] ?? null)['parameters'] ?? null),
+            bannedValues: self::names(self::map($options['bannedValues'] ?? null)['parameters'] ?? null),
             methods: $checked->methods($options['methods'] ?? null, $settings->methods, 'methods'),
             minimum: $minimum,
             maximum: $maximum,

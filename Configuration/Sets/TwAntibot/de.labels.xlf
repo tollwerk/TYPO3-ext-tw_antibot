@@ -20,8 +20,8 @@
                 <target state="translated">Ordner für Sperren</target>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.storage" resname="settings.description.twAntibot.storage">
-                <source>Folder in which a ban is recorded with the submission that caused it</source>
-                <target state="translated">Ordner, in dem eine Sperre mit der Einsendung gespeichert wird, die sie ausgelöst hat</target>
+                <source>Folder in which a ban is recorded with the submission that caused it. A ban holds in this folder only; without a folder, nobody is banned</source>
+                <target state="translated">Ordner, in dem eine Sperre mit der Einsendung gespeichert wird, die sie ausgelöst hat. Eine Sperre gilt nur in diesem Ordner; ohne Ordner wird niemand gesperrt</target>
             </trans-unit>
             <trans-unit id="settings.twAntibot.contact" resname="settings.twAntibot.contact">
                 <source>Contact address</source>

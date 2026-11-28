@@ -28,6 +28,7 @@ use Tollwerk\TwAntibot\Protection\Guard;
 use Tollwerk\TwAntibot\Protection\GuardFactory;
 use Tollwerk\TwAntibot\Protection\ProtectedPage;
 use Tollwerk\TwAntibot\Protection\Verdict;
+use Tollwerk\TwAntibot\Store\BanKind;
 use Tollwerk\TwAntibot\Store\BanStore;
 use Tollwerk\TwAntibot\Store\CacheStore;
 use Tollwerk\TwAntibot\Store\StopwordList;
@@ -111,6 +112,20 @@ final class GuardTest extends FunctionalTestCase
      * @var integer
      */
     private int $wait = 5;
+
+    /**
+     * Folder of the bans on the site
+     *
+     * @var integer
+     */
+    private int $storage = 3;
+
+    /**
+     * Logger of the guards; none if null
+     *
+     * @var CollectingLogger|null
+     */
+    private ?CollectingLogger $logger = null;
 
     /**
      * The fields are a hidden field and two honeypots under the names of the form, and their page stays out of caches
@@ -220,7 +235,7 @@ final class GuardTest extends FunctionalTestCase
         $bans = $this->bans();
         self::assertCount(1, $bans);
         self::assertSame(self::CLIENT, $bans[0]['value'] ?? null);
-        self::assertSame(BanStore::ADDRESS, $bans[0]['property'] ?? null);
+        self::assertSame(BanKind::Address->value, $bans[0]['property'] ?? null);
         self::assertSame(3, $bans[0]['pid'] ?? null, 'The ban lies in the folder of the site');
         $data = json_decode(\is_string($bans[0]['data'] ?? null) ? $bans[0]['data'] : '', true);
         self::assertIsArray($data);
@@ -354,6 +369,87 @@ final class GuardTest extends FunctionalTestCase
         self::assertIsArray($problems);
         self::assertCount(2, $problems, 'The methods are trimmed; the times are bounded');
         self::assertSame(Verdict::Accepted, $this->submit(['message' => 'Hi'], ['methods' => 'GET - POST'])->judge());
+    }
+
+    /**
+     * A banned value refuses a submission in the fields the form checks for it, and bans the client
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aBannedValueRefusesASubmission(): void
+    {
+        GeneralUtility::makeInstance(ConnectionPool::class)->getConnectionForTable(BanStore::TABLE)
+            ->insert(BanStore::TABLE, ['pid' => 3, 'property' => BanKind::Value->value, 'value' => 'spam@example.org']);
+        $values = ['message' => 'Hello', 'email' => ' Spam@Example.org '];
+        self::assertSame(Verdict::Accepted, $this->submit($values, self::OPTIONS)->judge(), 'Unless the form asks');
+
+        $options = [...self::OPTIONS, 'bannedValues' => ['parameters' => ['email']]];
+        self::assertSame(Verdict::Accepted, $this->submit(['message' => 'spam@example.org'], $options)->judge());
+        self::assertSame(Verdict::Refused, $this->submit($values, $options)->judge());
+        $bans = $this->bans();
+        self::assertSame([BanKind::Value->value, BanKind::Address->value], array_column($bans, 'property'));
+        $reason = $bans[1]['error'] ?? null;
+        self::assertIsString($reason);
+        self::assertStringContainsString('a banned value in "tx_test[email]"', $reason);
+        self::assertStringNotContainsString('spam@example.org', $reason, 'The reason leaves out the value');
+        self::assertTrue($this->guard($this->request('GET'), $options)->isBanned());
+    }
+
+    /**
+     * Without a folder for the bans a submission is refused all the same, without a ban, and with a warning
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function withoutAFolderNobodyIsBanned(): void
+    {
+        $this->storage = 0;
+        $this->logger = new CollectingLogger();
+        $guard = $this->submit(['message' => 'Hello'], self::OPTIONS, ['homepage' => 'https://spam.example.org/']);
+
+        self::assertSame(Verdict::Refused, $guard->judge());
+        self::assertSame([], $this->bans());
+        self::assertContains(
+            'A client was not banned, as the site names no folder for the bans',
+            array_column($this->logger->records, 'message'),
+        );
+        self::assertFalse($this->guard($this->request('GET'), self::OPTIONS)->isBanned());
+    }
+
+    /**
+     * The record of a ban keeps the beginning of a long value
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aBanShortensLongValues(): void
+    {
+        $message = str_repeat("\u{1}ä", 3000);
+        $guard = $this->submit(['message' => $message], self::OPTIONS, ['homepage' => 'https://spam.example.org/']);
+
+        self::assertSame(Verdict::Refused, $guard->judge());
+        $data = json_decode(\is_string($this->bans()[0]['data'] ?? null) ? $this->bans()[0]['data'] : '', true);
+        self::assertIsArray($data);
+        self::assertSame(mb_substr($message, 0, 2000) . ' …', $data['message'] ?? null);
     }
 
     /**
@@ -672,7 +768,7 @@ final class GuardTest extends FunctionalTestCase
      */
     private function guard(ServerRequest $request, array $options): Guard
     {
-        return $this->factory(new NullLogger())->create($request, 'contact', $options, ['tx_test']);
+        return $this->factory($this->logger ?? new NullLogger())->create($request, 'contact', $options, ['tx_test']);
     }
 
     /**
@@ -716,7 +812,7 @@ final class GuardTest extends FunctionalTestCase
     {
         $server = ['REMOTE_ADDR' => self::CLIENT, 'HTTP_HOST' => 'localhost', 'REQUEST_METHOD' => $method];
         $settings = SiteSettings::createFromSettingsTree([
-            'twAntibot' => ['storage' => 3, 'contact' => 'antibot@example.org'],
+            'twAntibot' => ['storage' => $this->storage, 'contact' => 'antibot@example.org'],
         ]);
         $request = new ServerRequest('http://localhost/contact', $method, 'php://input', [], $server);
 

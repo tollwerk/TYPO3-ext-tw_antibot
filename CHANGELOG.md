@@ -44,6 +44,10 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - `parameterSet` lehnt bei EXT:form keine echte Einsendung mehr ab: Es zählen nur die Elemente des Formulars.
 - Eine abgelehnte oder gesperrte Einsendung legt bei EXT:form keine Uploads mehr ab.
 - Sperren speichern die Felder nicht mehr, die EXT:form und Extbase mitschicken; der Adapter nennt sie unter `secrets`, und das Backend kennt nur noch die eigenen Schutzfelder.
+- Sperren gelten nur im Ordner ihrer Site, und der Unique Key umfasst den Ordner. Ohne Ordner wird niemand mehr gesperrt, und das Log warnt; bisher landeten Sperren an der Wurzel des Seitenbaums, wo die Redaktion sie nicht aufheben konnte. Sperren an der Wurzel aus früheren Versionen gelten nicht mehr.
+- Sperren der Art „Wert eines Felds“ wirken: Die neue Option `bannedValues` nennt die Felder, in denen sie gelten. Die Arten sind das Enum `BanKind`, statt der Konstanten `BanStore::ADDRESS` und `BanStore::VALUE`.
+- Zwei gleichzeitige Sperren derselben Adresse werfen keine Exception mehr.
+- Eine Sperre kürzt die gespeicherte Einsendung; ein Fehler der Datenbank beim Sperren lässt die Ablehnung bestehen und steht im Log.
 
 ### Entfernt
 

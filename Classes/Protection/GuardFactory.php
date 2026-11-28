@@ -152,6 +152,10 @@ final class GuardFactory
 
         // The content is checked apart, after the protective fields and over all values of a form with several steps
         $content = $this->antibot('', $form, $clock, $scope);
+        foreach ($this->qualifyAll($scope, $options->bannedValues) as $field) {
+            $content->addValidator(new BanValidator($banStore, $field, BanValidator::POST));
+        }
+
         $duplicates = $this->addContentChecks($content, $options, $scope);
 
         return $this->guards[$key] = new Guard(

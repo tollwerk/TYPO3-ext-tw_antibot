@@ -15,7 +15,7 @@ composer require tollwerk/tw-antibot
 `tw_antibot` setzt `tw_base` voraus, für die Komponenten. Danach:
 
 1. **Das Site-Set** `tollwerk/tw-antibot` als Abhängigkeit der Site eintragen.
-2. **Einen Ordner** für die Sperren anlegen und in der Einstellung `twAntibot.storage` wählen.
+2. **Einen Ordner** für die Sperren anlegen und in der Einstellung `twAntibot.storage` wählen. Ohne Ordner lehnt der Schutz weiter ab, sperrt aber niemanden und schreibt eine Warnung ins Log.
 3. **Die Tabellen** mit dem Schema-Update anlegen.
 
 ## Ablauf
@@ -33,7 +33,7 @@ Es zählt nur eine Session, die die Person mitbringt. Für einen anonymen Besuch
 
 | Einstellung | Vorgabe | Bedeutung |
 | --- | --- | --- |
-| `twAntibot.storage` | `0` | Ordner für die Sperren |
+| `twAntibot.storage` | `0` | Ordner für die Sperren; `0` sperrt niemanden |
 | `twAntibot.contact` | leer | Mailadresse im Hinweis; leer für `twBase.mail.contact`, ohne beide fehlt der Absatz dazu |
 | `twAntibot.ban` | `true` | ob eine Ablehnung den Client sperrt |
 | `twAntibot.banPeriod` | `2592000` | Sekunden, die eine Sperre dauert; `0` bis jemand sie aufhebt |
@@ -74,6 +74,7 @@ renderingOptions:
 | `parameterSet` | vergleicht die gesendeten Felder mit `expected`, mit `tolerateUnexpected` und `requireComplete`; bei EXT:form zählen nur die Elemente des Formulars, nicht `__state` und die anderen Felder, die EXT:form mitschickt |
 | `duplicates` | lehnt Inhalt der Felder `parameters` ab, der schon einmal angenommen wurde, für `lifetime` Sekunden |
 | `stopwords` | lehnt ab, wenn die Felder `parameters` ein Stopword enthalten |
+| `bannedValues` | lehnt ab und sperrt, wenn eines der Felder `parameters` einen gesperrten Wert trägt, siehe [Sperren](#sperren) |
 | `methods`, `times`, `ban` | wie die Einstellungen der Site, für dieses Formular; `times: false` prüft keine Zeiten |
 | `session` | `false` lässt die Session aus den Namen der Felder, für ein Formular, das beurteilt wird, bevor TYPO3 die Session kennt, etwa eine Anmeldung in einer Middleware |
 | `secrets` | Felder, deren Werte eine Sperre nicht speichert, etwa Passwörter; der Adapter nennt die Elemente vom Typ `Password` und `AdvancedPassword` selbst |
@@ -152,6 +153,10 @@ Manche Kampagnen verraten sich durch ein Wort. Ein Stopword ist ein eigener Date
 ## Sperren
 
 Eine Sperre ist ein Datensatz im Ordner der Site und enthält, was das Formular gesendet hat, ohne die Werte der Felder unter `secrets`. Der Adapter nennt dort selbst die Felder, die EXT:form und Extbase mitschicken, etwa `__state` und `__trustedProperties`; eigener Code nennt seine eigenen. Wer den Datensatz öffnet, sieht in zwei Tabellen, was eingegeben wurde und welche Schutzfelder das Formular mitgeschickt hat, und kann beurteilen, ob es Spam war oder ein Mensch, den der Schutz nicht hätte treffen dürfen. Der Datensatz lässt sich nicht überschreiben.
+
+Eine Sperre gilt nur im Ordner ihrer Site: Haben zwei Sites verschiedene Ordner, sperrt eine Ablehnung auf der einen nicht auf der anderen, und jede Redaktion findet ihre Sperren. Ein Datensatz hält höchstens `1 MiB` der Einsendung, und jeder Text darin höchstens 2000 Zeichen; ein gekürzter Datensatz erscheint so, wie er gespeichert ist. Scheitert das Speichern, wird die Einsendung trotzdem abgelehnt, und das Log hat den Fehler.
+
+Eine Sperre der Art „Wert eines Felds“ legt die Redaktion selbst an, etwa für eine Mailadresse, die immer wieder Spam schickt. Sie gilt in jedem Feld, das ein Formular unter `bannedValues` nennt, ohne Rücksicht auf Groß- und Kleinschreibung; eine Einsendung damit wird abgelehnt und sperrt die Adresse des Clients. Das Log nennt das Feld, nicht den Wert.
 
 Eine Sperre endet nach `twAntibot.banPeriod`. Ihr Datensatz wird dann **gelöscht**, nicht verborgen: Eine Notiz über die Einsendung eines Menschen hat keinen Grund, ihre Sperre zu überdauern. Wer den Datensatz im Backend löscht, hebt die Sperre sofort auf. Die Adresse des Clients ist die, die TYPO3 hinter den Proxys auflöst, denen es vertraut; sonst träfe eine Sperre alle hinter demselben Proxy.
 

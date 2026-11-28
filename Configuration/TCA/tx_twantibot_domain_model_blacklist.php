@@ -13,7 +13,7 @@
 
 declare(strict_types=1);
 
-use Tollwerk\TwAntibot\Store\BanStore;
+use Tollwerk\TwAntibot\Store\BanKind;
 
 $labels = 'LLL:EXT:tw_antibot/Resources/Private/Language/locallang_db.xlf:tx_twantibot_domain_model_blacklist';
 
@@ -44,19 +44,20 @@ return [
         ],
         'property' => [
             'label' => $labels . '.property',
+            'description' => $labels . '.property.description',
             'config' => [
                 'type' => 'select',
                 'renderType' => 'selectSingle',
                 'items' => [
-                    ['label' => $labels . '.property.address', 'value' => BanStore::ADDRESS],
-                    ['label' => $labels . '.property.value', 'value' => BanStore::VALUE],
+                    ['label' => $labels . '.property.address', 'value' => BanKind::Address->value],
+                    ['label' => $labels . '.property.value', 'value' => BanKind::Value->value],
                 ],
-                'default' => BanStore::ADDRESS,
+                'default' => BanKind::Address->value,
             ],
         ],
         'value' => [
             'label' => $labels . '.value',
-            'config' => ['type' => 'input', 'size' => 30, 'max' => 255, 'required' => true, 'eval' => 'trim'],
+            'config' => ['type' => 'input', 'size' => 30, 'max' => 255, 'required' => true, 'eval' => 'trim,lower'],
         ],
         'data' => [
             'label' => $labels . '.data',

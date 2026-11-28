@@ -57,6 +57,21 @@ use TYPO3\CMS\Core\Http\NormalizedParams;
 final class Guard
 {
     /**
+     * Characters of a text that the record of a ban keeps
+     *
+     * @var integer
+     */
+    private const int VALUE = 2000;
+
+    /**
+     * Bytes of the record of a submission, well below the 16 MiB of its column; a record cut short is no JSON and
+     * shown as it was stored
+     *
+     * @var integer
+     */
+    private const int RECORD = 1048576;
+
+    /**
      * Result of the checks, once run
      *
      * @var ValidationResultInterface|null
@@ -527,20 +542,30 @@ final class Guard
      * Ban the client, with the submission for the editor who reads the record
      *
      * The record holds what the form sent under its scope, without the values of the fields the options name as secret,
-     * such as passwords: an editor needs neither to judge whether a person or a machine sent it.
+     * such as passwords: an editor needs neither to judge whether a person or a machine sent it. Long values are
+     * shortened, and so is the whole record, which the column takes in full that way. Without a folder for the bans,
+     * and if the database fails, the submission is refused all the same, without a ban.
      *
      * @param string                 $reason  Reason
      * @param ServerRequestInterface $request Request whose values the record keeps
      *
      * @return void
      *
-     * @throws DBALException If the ban cannot be recorded
      * @throws InvalidArgumentException If a field of the form has an invalid name
      */
     private function ban(string $reason, ServerRequestInterface $request): void
     {
         $subject = $this->bans->getSubjectKey($this->request, $this->antibot);
         if (null === $subject) {
+            return;
+        }
+
+        if (!$this->banStore->hasFolder()) {
+            $this->logger->warning('A client was not banned, as the site names no folder for the bans', [
+                'form' => $this->antibot->getPrefix(),
+                'reason' => $reason,
+            ]);
+
             return;
         }
 
@@ -551,16 +576,48 @@ final class Guard
         }
 
         $submission = json_encode(
-            $values,
+            self::shortened($values),
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
                 | JSON_PARTIAL_OUTPUT_ON_ERROR,
         );
-        if (!$this->banStore->ban($subject, $reason, (string) $submission)) {
+        try {
+            $banned = $this->banStore->ban($subject, $reason, mb_strcut((string) $submission, 0, self::RECORD));
+        } catch (DBALException $exception) {
+            $this->logger->error('A client could not be banned', [
+                'form' => $this->antibot->getPrefix(),
+                'reason' => $reason,
+                'exception' => $exception,
+            ]);
+
+            return;
+        }
+
+        if (!$banned) {
             return;
         }
 
         // The address of the client stays out of the log; the record of the ban has it
         $this->logger->warning('A client was banned', ['form' => $this->antibot->getPrefix(), 'reason' => $reason]);
+    }
+
+    /**
+     * Values with every text shortened to the characters the record of a ban keeps of it
+     *
+     * @param array<array-key, mixed> $values Values
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function shortened(array $values): array
+    {
+        foreach ($values as $name => $value) {
+            if (\is_array($value)) {
+                $values[$name] = self::shortened($value);
+            } elseif (\is_string($value) && mb_strlen($value) > self::VALUE) {
+                $values[$name] = mb_substr($value, 0, self::VALUE) . ' …';
+            }
+        }
+
+        return $values;
     }
 
     /**
@@ -706,6 +763,14 @@ final class Guard
     private function reason(ValidationResultInterface $result): string
     {
         $reasons = [];
+        foreach ($result->getBlacklists() as $subject) {
+            // The value stays out of the log; the record of the ban has it
+            $parts = explode(':', $subject, 3);
+            $reasons[] = 'param' === $parts[0] && isset($parts[1])
+                ? \sprintf('BanValidator: a banned value in "%s"', $parts[1])
+                : 'BanValidator: a banned client';
+        }
+
         foreach ($result->getErrors() as $error) {
             $class = strrchr($error::class, '\\');
             $reasons[] = (false === $class ? $error::class : substr($class, 1)) . ': ' . $error->getMessage();

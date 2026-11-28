@@ -15,6 +15,9 @@
             <trans-unit id="tx_twantibot_domain_model_blacklist.property.value" resname="tx_twantibot_domain_model_blacklist.property.value">
                 <source>Value of a field</source>
             </trans-unit>
+            <trans-unit id="tx_twantibot_domain_model_blacklist.property.description" resname="tx_twantibot_domain_model_blacklist.property.description">
+                <source>A value of a field, such as an email address, is refused in every field that a form names under "bannedValues", regardless of case</source>
+            </trans-unit>
             <trans-unit id="tx_twantibot_domain_model_blacklist.value" resname="tx_twantibot_domain_model_blacklist.value">
                 <source>Banned value</source>
             </trans-unit>

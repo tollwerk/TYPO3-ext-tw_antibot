@@ -16,7 +16,7 @@
                 <source>Folder for bans</source>
             </trans-unit>
             <trans-unit id="settings.description.twAntibot.storage" resname="settings.description.twAntibot.storage">
-                <source>Folder in which a ban is recorded with the submission that caused it</source>
+                <source>Folder in which a ban is recorded with the submission that caused it. A ban holds in this folder only; without a folder, nobody is banned</source>
             </trans-unit>
             <trans-unit id="settings.twAntibot.contact" resname="settings.twAntibot.contact">
                 <source>Contact address</source>

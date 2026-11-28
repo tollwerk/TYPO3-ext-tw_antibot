@@ -19,6 +19,10 @@
                 <source>Value of a field</source>
                 <target>Wert eines Felds</target>
             </trans-unit>
+            <trans-unit id="tx_twantibot_domain_model_blacklist.property.description" resname="tx_twantibot_domain_model_blacklist.property.description" approved="yes">
+                <source>A value of a field, such as an email address, is refused in every field that a form names under "bannedValues", regardless of case</source>
+                <target>Ein Wert eines Felds, etwa eine Mailadresse, wird in jedem Feld abgelehnt, das ein Formular unter „bannedValues“ nennt, ohne Rücksicht auf Groß- und Kleinschreibung</target>
+            </trans-unit>
             <trans-unit id="tx_twantibot_domain_model_blacklist.value" resname="tx_twantibot_domain_model_blacklist.value" approved="yes">
                 <source>Banned value</source>
                 <target>Gesperrter Wert</target>

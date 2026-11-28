@@ -19,7 +19,9 @@ use Doctrine\DBAL\Exception as DBALException;
 use InvalidArgumentException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
+use Tollwerk\TwAntibot\Store\BanKind;
 use Tollwerk\TwAntibot\Store\BanStore;
+use Tollwerk\TwAntibot\Tests\Support\RacingConnectionPool;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
@@ -75,7 +77,7 @@ final class BanStoreTest extends FunctionalTestCase
 
         self::assertSame([[
             'pid' => 5,
-            'property' => BanStore::ADDRESS,
+            'property' => BanKind::Address->value,
             'value' => '203.0.113.7',
             'error' => 'Honeypot',
             'data' => '{"message":"Hi"}',
@@ -136,7 +138,7 @@ final class BanStoreTest extends FunctionalTestCase
 
         self::assertTrue($store->has('param:contact.email:spam@example.org'));
         self::assertFalse($store->has('ip:spam@example.org'));
-        self::assertSame(BanStore::VALUE, $this->records()[0]['property'] ?? null);
+        self::assertSame(BanKind::Value->value, $this->records()[0]['property'] ?? null);
         self::assertSame('', $this->records()[0]['error'] ?? null);
     }
 
@@ -163,18 +165,99 @@ final class BanStoreTest extends FunctionalTestCase
     }
 
     /**
-     * Store of bans in folder 5
+     * A ban holds in its folder only, and lifting it there leaves the ban of another folder
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If a class cannot be instantiated
+     */
+    #[Test]
+    public function aBanHoldsInItsFolder(): void
+    {
+        $this->store(period: 0, now: 1000)->ban('ip:203.0.113.7', 'Honeypot');
+        $other = $this->store(period: 0, now: 1000, folder: 6);
+
+        self::assertFalse($other->has('ip:203.0.113.7'), 'A ban of another site does not count');
+        self::assertTrue($other->ban('ip:203.0.113.7', 'Honeypot'));
+        self::assertSame([5, 6], array_column($this->records(), 'pid'));
+        $other->forget('ip:203.0.113.7');
+        self::assertSame([5], array_column($this->records(), 'pid'));
+        self::assertTrue($this->store(period: 0, now: 1000)->has('ip:203.0.113.7'));
+    }
+
+    /**
+     * Without a folder nothing is banned, not even by a record at the root of the page tree
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If a class cannot be instantiated
+     */
+    #[Test]
+    public function withoutAFolderNothingIsBanned(): void
+    {
+        $this->connectionPool()->getConnectionForTable(BanStore::TABLE)->insert(BanStore::TABLE, [
+            'pid' => 0,
+            'property' => BanKind::Address->value,
+            'value' => '203.0.113.7',
+        ]);
+        $store = $this->store(period: 0, now: 1000, folder: 0);
+
+        self::assertFalse($store->hasFolder());
+        self::assertFalse($store->has('ip:203.0.113.7'));
+        self::assertFalse($store->ban('ip:203.0.113.8', 'Honeypot'));
+        self::assertSame(['203.0.113.7'], array_column($this->records(), 'value'));
+    }
+
+    /**
+     * A ban that another request records at the same time is no error, and the subject is banned once
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If a class cannot be instantiated
+     */
+    #[Test]
+    public function aBanAtTheSameTimeIsNoError(): void
+    {
+        $pool = new RacingConnectionPool(BanStore::TABLE, [
+            'pid' => 5,
+            'property' => BanKind::Address->value,
+            'value' => '203.0.113.7',
+            'error' => 'Honeypot',
+        ]);
+
+        self::assertFalse(new BanStore($pool, 5, 0, 1000)->ban('ip:203.0.113.7', 'Link'));
+        self::assertSame(['Honeypot'], array_column($this->records(), 'error'));
+    }
+
+    /**
+     * Store of bans
      *
      * @param integer $period Seconds a ban lasts
      * @param integer $now    Current time
+     * @param integer $folder Folder of the bans
      *
      * @return BanStore
      *
      * @throws InvalidArgumentException If a class cannot be instantiated
      */
-    private function store(int $period, int $now): BanStore
+    private function store(int $period, int $now, int $folder = 5): BanStore
     {
-        return new BanStore(GeneralUtility::makeInstance(ConnectionPool::class), 5, $period, $now);
+        return new BanStore($this->connectionPool(), $folder, $period, $now);
+    }
+
+    /**
+     * Connections to the database
+     *
+     * @return ConnectionPool
+     *
+     * @throws InvalidArgumentException If a class cannot be instantiated
+     */
+    private function connectionPool(): ConnectionPool
+    {
+        return GeneralUtility::makeInstance(ConnectionPool::class);
     }
 
     /**
