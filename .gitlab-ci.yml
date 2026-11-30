@@ -17,5 +17,6 @@ stages:
 
 include:
   - component: $CI_SERVER_FQDN/tollwerk/guidelines/base@704d74b173626581399e5ef394df3c58e5c1a12a
+  - component: $CI_SERVER_FQDN/tollwerk/guidelines/renovate@704d74b173626581399e5ef394df3c58e5c1a12a
   - component: $CI_SERVER_FQDN/tollwerk/guidelines/php@704d74b173626581399e5ef394df3c58e5c1a12a
   - component: $CI_SERVER_FQDN/tollwerk/guidelines/node@704d74b173626581399e5ef394df3c58e5c1a12a
