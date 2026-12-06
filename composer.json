@@ -16,9 +16,8 @@
     },
     "require-dev": {
         "phpunit/phpunit": "^13",
-        "rector/rector": "~2.8.5",
         "saschaegerer/phpstan-typo3": "*",
-        "ssch/typo3-rector": "*",
+        "ssch/typo3-rector": "^3.18",
         "tollwerk/guidelines": "dev-main",
         "typo3/cms-form": "^14.3",
         "typo3/testing-framework": "^9.7"
