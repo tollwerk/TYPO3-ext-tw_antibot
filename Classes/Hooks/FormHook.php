@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace Tollwerk\TwAntibot\Hooks;
 
 use Jkphl\Antibot\Domain\Contract\ValidationResultInterface;
+use Jkphl\Antibot\Infrastructure\Exceptions\ContentValidationException;
 use Jkphl\Antibot\Ports\Antibot;
 use Jkphl\Antibot\Ports\Validators\BanValidator;
 use Jkphl\Antibot\Ports\Validators\HmacValidator;
@@ -24,6 +25,7 @@ use Jkphl\Antibot\Ports\Validators\HoneypotValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterEqualityValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterLinkValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterPlausibilityValidator;
+use Jkphl\Antibot\Ports\Validators\ParameterRepeatedLinkValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterSetValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterStopwordValidator;
 use Psr\Log\LoggerAwareInterface;
@@ -94,6 +96,27 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
      * @var string
      */
     const OPTION_CLASS = 'antibotClass';
+    /**
+     * Rendering option that tells the block template a submission was just refused
+     *
+     * @var string
+     */
+    const OPTION_REFUSED = 'antibotRefused';
+    /**
+     * Check of content each error comes from
+     *
+     * @var string[]
+     */
+    const CONTENT_CHECKS = [
+        ContentValidationException::TOO_FEW_WORDS  => 'plausibility',
+        ContentValidationException::TOO_MANY_WORDS => 'plausibility',
+        ContentValidationException::TOO_SHORT      => 'plausibility',
+        ContentValidationException::TOO_LONG       => 'plausibility',
+        ContentValidationException::TOO_MANY_LINKS => 'links',
+        ContentValidationException::REPEATED_LINK  => 'repeatedLinks',
+        ContentValidationException::REPEATED_VALUE => 'equality',
+        ContentValidationException::STOPWORD       => 'stopwords',
+    ];
 
     /**
      * Key the expiry date is registered under
@@ -114,16 +137,18 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
      * @var array
      */
     const DEFAULT_CONFIGURATION = [
-        'honeypots'    => ['email' => 'email', 'homepage' => 'url'],
-        'methods'      => null,
-        'times'        => null,
-        'ban'          => true,
-        'plausibility' => null,
-        'links'        => null,
-        'equality'     => null,
-        'parameterSet' => null,
-        'duplicates'   => null,
-        'stopwords'    => null,
+        'honeypots'     => ['email' => 'email', 'homepage' => 'url'],
+        'methods'       => null,
+        'times'         => null,
+        'ban'           => true,
+        'withoutBan'    => ['plausibility', 'links', 'repeatedLinks', 'equality'],
+        'plausibility'  => null,
+        'links'         => null,
+        'repeatedLinks' => null,
+        'equality'      => null,
+        'parameterSet'  => null,
+        'duplicates'    => null,
+        'stopwords'     => null,
     ];
     /**
      * Validation results, indexed by form identifier
@@ -306,6 +331,10 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
             return $lastPage ?? $formDefinition->getPageByIndex(0);
         }
 
+        // A later step of a form carries no armor, so whatever it sends as one is unchecked
+        if ($result->isValid()) {
+            $this->logAge($formDefinition);
+        }
         $this->rememberSubmission($formDefinition->getIdentifier());
 
         return $currentPage;
@@ -383,11 +412,36 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
         ]);
 
         $configuration = $this->getConfiguration($renderable);
-        if (!empty($configuration['ban'])) {
+        if (!empty($configuration['ban']) && !$this->isSpared($result, $configuration)) {
             $this->ban($renderable->getIdentifier(), $reason);
         }
 
+        $renderable->setRenderingOption(self::OPTION_REFUSED, true);
         $this->block($renderable);
+    }
+
+    /**
+     * Tell whether a submission failed nothing but checks that refuse without a ban
+     *
+     * A link too many or a message too short happens to people as well. The notice is the
+     * same as after a refusal that bans, so that a bot learns nothing about the checks.
+     *
+     * @param ValidationResultInterface $result Validation result
+     * @param array $configuration              Antibot configuration
+     *
+     * @return bool Whether the client is spared a ban
+     */
+    protected function isSpared(ValidationResultInterface $result, array $configuration): bool
+    {
+        $errors = $result->getErrors();
+        foreach ($errors as $error) {
+            $check = self::CONTENT_CHECKS[$error->getCode()] ?? null;
+            if (($check === null) || !in_array($check, (array)$configuration['withoutBan'], true)) {
+                return false;
+            }
+        }
+
+        return count($errors) > 0;
     }
 
     /**
@@ -724,14 +778,7 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
             $antibot->addValidator(new ParameterPlausibilityValidator($rules, ParameterPlausibilityValidator::POST));
         }
 
-        // How many hyperlinks a field may carry
-        if (!empty($configuration['links']['parameters'])) {
-            $antibot->addValidator(new ParameterLinkValidator(
-                $this->qualifyAll($identifier, (array)$configuration['links']['parameters']),
-                intval($configuration['links']['maximum'] ?? 1),
-                ParameterLinkValidator::POST
-            ));
-        }
+        $this->addLinkValidators($antibot, $identifier, $configuration);
 
         // The same value repeated across unrelated fields
         if (!empty($configuration['equality']['parameters'])) {
@@ -770,6 +817,68 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
         }
 
         $this->addStopwordValidator($antibot, $identifier, $configuration);
+    }
+
+    /**
+     * Add the validators that judge the hyperlinks of a form
+     *
+     * The fields come as a list, whose fields share the maximum of the check, or with a
+     * maximum of their own, such as ['name' => 0, 'message' => 1]: a link has no business
+     * in a name, but may have one in a message.
+     *
+     * @param Antibot $antibot       Antibot instance
+     * @param string $identifier     Form identifier
+     * @param array $configuration   Antibot configuration
+     */
+    protected function addLinkValidators(Antibot $antibot, string $identifier, array $configuration): void
+    {
+        // One validator has one maximum for all of its fields
+        $default = intval($configuration['links']['maximum'] ?? 1);
+        $fields  = [];
+        foreach ((array)($configuration['links']['parameters'] ?? []) as $field => $value) {
+            $named              = is_string($field);
+            $maximum            = $named ? intval($value ?? $default) : $default;
+            $fields[$maximum][] = $named ? $field : strval($value);
+        }
+
+        foreach ($fields as $maximum => $parameters) {
+            $antibot->addValidator(new ParameterLinkValidator(
+                $this->qualifyAll($identifier, $parameters),
+                $maximum,
+                ParameterLinkValidator::POST
+            ));
+        }
+
+        // The same hyperlink in several fields, whatever the words around it
+        if (!empty($configuration['repeatedLinks']['parameters'])) {
+            $antibot->addValidator(new ParameterRepeatedLinkValidator(
+                $this->qualifyAll($identifier, (array)$configuration['repeatedLinks']['parameters']),
+                ParameterRepeatedLinkValidator::POST
+            ));
+        }
+    }
+
+    /**
+     * Log how long a form was open before it was sent
+     *
+     * Shows whether a longer minimum would keep bots out. Only where the times are
+     * checked: otherwise nothing has verified what the client sent as the time.
+     *
+     * @param FormDefinition $formDefinition Form definition
+     */
+    protected function logAge(FormDefinition $formDefinition): void
+    {
+        $identifier = $formDefinition->getIdentifier();
+        $antibot    = $this->instances[$identifier] ?? null;
+        $timestamp  = ($antibot === null) ? null : ($antibot->getData()['ts'] ?? null);
+        if (($timestamp === null) || empty($this->getConfiguration($formDefinition)['times'])) {
+            return;
+        }
+
+        $this->logger->info('Antibot accepted a submission', [
+            'form'    => $identifier,
+            'seconds' => $antibot->getClock()->now() - intval($timestamp),
+        ]);
     }
 
     /**

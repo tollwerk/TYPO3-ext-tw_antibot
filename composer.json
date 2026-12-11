@@ -14,7 +14,7 @@
     "php": "^7.4",
     "typo3/cms-core": "^10.4",
     "typo3/cms-form": "^10.4",
-    "jkphl/antibot": "^2.2"
+    "jkphl/antibot": "^2.3"
   },
   "autoload": {
     "psr-4": {

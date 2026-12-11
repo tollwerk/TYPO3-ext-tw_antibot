@@ -87,8 +87,9 @@ renderingOptions:
         minWords: 5
         maxLength: 5000
     links:
-      parameters: [message]
-      maximum: 1
+      parameters: { name: 0, subject: 0, message: 1 }
+    repeatedLinks:
+      parameters: [name, subject, message]
     equality:
       parameters: [name, subject, message]
     duplicates:
@@ -109,8 +110,9 @@ $form->setRenderingOption('antibot', [
 | Key | What it does |
 |---|---|
 | `honeypots` | Fields no browser fills in, given as name → type. A honeypot passes only when it comes back exactly as handed out |
-| `plausibility` | Word and character counts per field: `minWords`, `maxWords`, `minLength`, `maxLength` |
-| `links` | Caps hyperlinks in the named fields. Leave it out where people legitimately link — a comment about an article, for instance |
+| `plausibility` | Word and character counts per field: `minWords`, `maxWords`, `minLength`, `maxLength`. A hyperlink does not count as a word |
+| `links` | Caps hyperlinks in the named fields, each at its own number as in `{name: 0, message: 1}`; a plain list of fields shares `maximum`, by default 1. Leave it out where people legitimately link — a comment about an article, for instance |
+| `repeatedLinks` | Refuses submissions in which several of the named fields carry the same hyperlink, whatever the words around it. Leave out fields in which people name the same address twice, such as the subject and message of a report about a broken page |
 | `equality` | Refuses submissions in which several unrelated fields carry one and the same value |
 | `parameterSet` | Compares the submitted field names against the announced ones |
 | `duplicates` | Refuses content that has been submitted before. Remembered for `content.duplicateLifetime`, and only for submissions that were accepted |
@@ -118,6 +120,7 @@ $form->setRenderingOption('antibot', [
 | `methods` | The order of request methods a form is served and submitted under, e.g. `GET-POST` |
 | `times` | `minimum`, `maximum` and `followup` seconds. Defaults come from the constants |
 | `ban` | Whether a refused submission earns a ban. Default: yes |
+| `withoutBan` | Checks of content that refuse without a ban: `plausibility`, `links`, `repeatedLinks`, `equality` and `stopwords`. Default: all but `stopwords`; an empty list for none. If anything else fails besides, such as a honeypot, the client is banned after all |
 
 Whatever a form does not mention comes from the installation-wide settings, and whatever
 those do not mention comes from the defaults in the code.
@@ -126,8 +129,9 @@ those do not mention comes from the defaults in the code.
 
 The refusal is worded once, for everybody, and says neither what was detected nor who is to
 blame — a person who ran into a false positive reads the same sentences as a spambot's
-operator, and both must be able to act on them. It reads sensibly right after a bounced
-submission and days later.
+operator, and both must be able to act on them. Right after a submission was refused, it
+says that nothing was transmitted, in the same words whether the client is banned or not.
+Whoever is banned already reads that the form is unavailable.
 
 Override `Resources/Private/Templates/AntibotBlocked.html` through
 `plugin.tx_twantibot.view.templateRootPath` to word it differently. The address from
@@ -155,6 +159,8 @@ already handed out — only adding `stopwords` to a form, or removing it, does, 
 change to a form's checks.
 
 ## Ban records
+
+A submission refused without a ban (`withoutBan`) leaves no record, only its reason in the log.
 
 A ban is a record in the storage folder, and it holds the complete submission — all form
 fields, the antibot fields including the one that triggered, and the form state. That makes
