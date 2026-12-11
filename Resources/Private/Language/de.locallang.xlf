@@ -15,6 +15,18 @@
                 <source>Please write to us at %s in any case and simply tell us what you need. If you think this block is unwarranted, do mention it, and we will look into it.</source>
                 <target>Bitte schreiben Sie uns in jedem Fall eine E-Mail an %s und schildern Sie uns dort einfach Ihr Anliegen. Wenn Sie den Eindruck haben, dass die Sperre nicht gerechtfertigt ist, erwähnen Sie das bitte gleich mit, dann sehen wir uns das an.</target>
             </trans-unit>
+            <trans-unit id="notice.refused.heading" resname="notice.refused.heading" approved="yes">
+                <source>Your submission was not transmitted.</source>
+                <target>Ihre Eingaben wurden nicht übermittelt.</target>
+            </trans-unit>
+            <trans-unit id="notice.refused.explanation" resname="notice.refused.explanation" approved="yes">
+                <source>We take a few precautions to keep spam out of our forms, and one of them reacted. That need not be down to you; it may just as well be a mistake on our side.</source>
+                <target>Damit uns über unsere Formulare kein Spam erreicht, treffen wir einige Vorkehrungen, und eine davon hat angeschlagen. Das muss nicht an Ihnen liegen, es kann ebenso gut ein Fehler auf unserer Seite sein.</target>
+            </trans-unit>
+            <trans-unit id="notice.refused.contact" resname="notice.refused.contact" approved="yes">
+                <source>If in doubt, please write to us at %s and simply tell us what you need.</source>
+                <target>Bitte schreiben Sie uns im Zweifel eine E-Mail an %s und schildern Sie uns dort einfach Ihr Anliegen.</target>
+            </trans-unit>
             <trans-unit id="notice.repeated.heading" resname="notice.repeated.heading" approved="yes">
                 <source>We have already received this.</source>
                 <target>Das haben wir schon erhalten.</target>

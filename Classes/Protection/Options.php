@@ -26,7 +26,8 @@ use Tollwerk\TwAntibot\Exception\InvalidOptionException;
  *
  * - honeypots: fields no browser fills in, as name => type
  * - plausibility: word and character counts per field: minWords, maxWords, minLength, maxLength
- * - links: {parameters: fields, maximum: number of links}
+ * - links: {parameters: fields, or field => number of links, maximum: number of links of the fields without one}
+ * - repeatedLinks: {parameters: fields that must not carry the same link}
  * - equality: {parameters: fields, tolerance: number of equal values}
  * - parameterSet: {expected: field names, tolerateUnexpected: bool, requireComplete: bool}
  * - duplicates: {parameters: fields, lifetime: seconds}
@@ -35,6 +36,7 @@ use Tollwerk\TwAntibot\Exception\InvalidOptionException;
  * - methods: order of request methods, such as "GET-POST"
  * - times: {minimum, maximum, followup} in seconds
  * - ban: whether a refused submission bans the client
+ * - withoutBan: checks of content that refuse without a ban, of those in WITHOUT_BAN and "stopwords"
  * - session: whether the names of the fields depend on the session
  * - secrets: fields whose values the record of a ban leaves out, such as passwords
  * - level: level of the heading of the notice, from 1 to 6
@@ -62,6 +64,13 @@ final readonly class Options
     public const array HONEYPOTS = ['email' => 'email', 'homepage' => 'url'];
 
     /**
+     * Checks of content that refuse without a ban unless a form says otherwise, as a person may fail them as well
+     *
+     * @var list<string>
+     */
+    public const array WITHOUT_BAN = ['plausibility', 'links', 'repeatedLinks', 'equality'];
+
+    /**
      * Rules of plausibility a rule may have
      *
      * @var list<string>
@@ -77,6 +86,7 @@ final readonly class Options
         'honeypots' => [],
         'plausibility' => [],
         'links' => ['parameters', 'maximum'],
+        'repeatedLinks' => ['parameters'],
         'equality' => ['parameters', 'tolerance'],
         'parameterSet' => ['expected', 'tolerateUnexpected', 'requireComplete'],
         'duplicates' => ['parameters', 'lifetime'],
@@ -85,6 +95,7 @@ final readonly class Options
         'methods' => [],
         'times' => ['minimum', 'maximum', 'followup'],
         'ban' => [],
+        'withoutBan' => [],
         'session' => [],
         'secrets' => [],
         'level' => [],
@@ -95,40 +106,49 @@ final readonly class Options
      *
      * @var list<string>
      */
-    private const array MAPS = ['links', 'equality', 'parameterSet', 'duplicates', 'stopwords', 'bannedValues'];
+    private const array MAPS = [
+        'links',
+        'repeatedLinks',
+        'equality',
+        'parameterSet',
+        'duplicates',
+        'stopwords',
+        'bannedValues',
+    ];
 
     /**
      * Constructor
      *
-     * @param array<string, string> $honeypots          Honeypots, as name => type
-     * @param Plausibility          $plausibility       Word and character counts per field
-     * @param list<string>          $links              Fields whose links are counted
-     * @param integer               $linkMaximum        Number of links a field may carry
-     * @param list<string>          $equality           Fields that must not carry the same value
-     * @param integer               $equalityTolerance  Number of fields that may carry the same value
-     * @param list<string>          $expected           Field names a submission carries; none if empty
-     * @param boolean               $tolerateUnexpected Whether a submission may carry further fields
-     * @param boolean               $requireComplete    Whether a submission must carry all expected fields
-     * @param list<string>          $duplicates         Fields whose content must not repeat an earlier submission
-     * @param integer               $duplicateLifetime  Seconds an accepted submission is remembered
-     * @param list<string>          $stopwords          Fields that must not carry a stopword
-     * @param list<string>          $bannedValues       Fields that must not carry a banned value
-     * @param string                $methods            Order of request methods, such as "GET-POST"; any if empty
-     * @param integer               $minimum            Seconds before a form may come back
-     * @param integer               $maximum            Seconds a form stays valid
-     * @param integer               $followup           Seconds before a form may come back again
-     * @param boolean               $ban                Whether a refused submission bans the client
-     * @param boolean               $timing             Whether the times are checked
-     * @param boolean               $session            Whether the names of the fields depend on the session
-     * @param list<string>          $secrets            Fields whose values the record of a ban leaves out
-     * @param integer               $level              Level of the heading of the notice, from 1 to 6
-     * @param list<string>          $problems           Invalid options and settings, replaced by their defaults
+     * @param array<string, string>  $honeypots          Honeypots, as name => type
+     * @param Plausibility           $plausibility       Word and character counts per field
+     * @param array<string, integer> $links              Number of links a field may carry, by field
+     * @param list<string>           $repeatedLinks      Fields that must not carry the same link
+     * @param list<string>           $equality           Fields that must not carry the same value
+     * @param integer                $equalityTolerance  Number of fields that may carry the same value
+     * @param list<string>           $expected           Field names a submission carries; none if empty
+     * @param boolean                $tolerateUnexpected Whether a submission may carry further fields
+     * @param boolean                $requireComplete    Whether a submission must carry all expected fields
+     * @param list<string>           $duplicates         Fields whose content must not repeat an earlier submission
+     * @param integer                $duplicateLifetime  Seconds an accepted submission is remembered
+     * @param list<string>           $stopwords          Fields that must not carry a stopword
+     * @param list<string>           $bannedValues       Fields that must not carry a banned value
+     * @param string                 $methods            Order of request methods, such as "GET-POST"; any if empty
+     * @param integer                $minimum            Seconds before a form may come back
+     * @param integer                $maximum            Seconds a form stays valid
+     * @param integer                $followup           Seconds before a form may come back again
+     * @param boolean                $ban                Whether a refused submission bans the client
+     * @param list<string>           $withoutBan         Checks of content that refuse without a ban
+     * @param boolean                $timing             Whether the times are checked
+     * @param boolean                $session            Whether the names of the fields depend on the session
+     * @param list<string>           $secrets            Fields whose values the record of a ban leaves out
+     * @param integer                $level              Level of the heading of the notice, from 1 to 6
+     * @param list<string>           $problems           Invalid options and settings, replaced by their defaults
      */
     public function __construct(
         public array $honeypots = self::HONEYPOTS,
         public array $plausibility = [],
         public array $links = [],
-        public int $linkMaximum = 1,
+        public array $repeatedLinks = [],
         public array $equality = [],
         public int $equalityTolerance = 1,
         public array $expected = [],
@@ -143,6 +163,7 @@ final readonly class Options
         public int $maximum = 3600,
         public int $followup = 1,
         public bool $ban = true,
+        public array $withoutBan = self::WITHOUT_BAN,
         public bool $timing = true,
         public bool $session = true,
         public array $secrets = [],
@@ -160,6 +181,7 @@ final readonly class Options
         return [] !== [
             ...$this->plausibility,
             ...$this->links,
+            ...$this->repeatedLinks,
             ...$this->equality,
             ...$this->expected,
             ...$this->duplicates,
@@ -182,7 +204,6 @@ final readonly class Options
     {
         self::assertShape($options);
         $checked = new OptionValues();
-        $links = self::map($options['links'] ?? null);
         $equality = self::map($options['equality'] ?? null);
         $set = self::map($options['parameterSet'] ?? null);
         $duplicates = self::map($options['duplicates'] ?? null);
@@ -199,8 +220,8 @@ final readonly class Options
         return new self(
             honeypots: self::honeypots($options['honeypots'] ?? null, $checked),
             plausibility: self::plausibility($options['plausibility'] ?? null, $checked),
-            links: self::names($links['parameters'] ?? null),
-            linkMaximum: $checked->integer($links['maximum'] ?? null, 1, 0, 'links.maximum'),
+            links: self::links(self::map($options['links'] ?? null), $checked),
+            repeatedLinks: self::names(self::map($options['repeatedLinks'] ?? null)['parameters'] ?? null),
             equality: self::names($equality['parameters'] ?? null),
             equalityTolerance: $checked->integer($equality['tolerance'] ?? null, 1, 1, 'equality.tolerance'),
             expected: self::names($set['expected'] ?? null),
@@ -224,6 +245,7 @@ final readonly class Options
             maximum: $maximum,
             followup: $followup,
             ban: $checked->flag($options['ban'] ?? null, $settings->ban, 'ban'),
+            withoutBan: self::withoutBan($options['withoutBan'] ?? null),
             timing: $timing,
             session: $checked->flag($options['session'] ?? null, true, 'session'),
             secrets: self::names($options['secrets'] ?? null),
@@ -274,7 +296,7 @@ final readonly class Options
     private static function assertMap(string $key, mixed $value, array $keys): void
     {
         $list = \is_array($value) && [] !== $value && array_is_list($value);
-        if (!\is_array($value) || ($list && $key !== 'secrets')) {
+        if (!\is_array($value) || ($list && !\in_array($key, ['secrets', 'withoutBan'], true))) {
             throw new InvalidOptionException(\sprintf('The option "%s" takes a map of names', $key), 1795880882);
         }
 
@@ -344,6 +366,66 @@ final readonly class Options
             array_map(static fn(mixed $name): string => \is_scalar($name) ? trim((string) $name) : '', $names),
             static fn(string $name): bool => '' !== $name,
         ));
+    }
+
+    /**
+     * Checks of content that refuse without a ban
+     *
+     * @param mixed $value One check or a list of them; the default if null, none if empty
+     *
+     * @return list<string>
+     *
+     * @throws InvalidOptionException If a check is unknown
+     */
+    private static function withoutBan(mixed $value): array
+    {
+        if (null === $value) {
+            return self::WITHOUT_BAN;
+        }
+
+        $checks = self::names($value);
+        $known = [...self::WITHOUT_BAN, 'stopwords'];
+        $unknown = array_diff($checks, $known);
+        if ([] !== $unknown) {
+            throw new InvalidOptionException(\sprintf(
+                'The option "withoutBan" knows no "%s"; it knows %s',
+                implode('", "', $unknown),
+                implode(', ', $known),
+            ), 1796977956);
+        }
+
+        return $checks;
+    }
+
+    /**
+     * Number of links per field
+     *
+     * The fields come as a list, whose fields share the maximum of the check, or with a maximum of their own, such as
+     * {name: 0, message: 1}: a link has no business in a name, but may have one in a message.
+     *
+     * @param array<array-key, mixed> $links   Fields under "parameters", and the maximum of those without their own
+     * @param OptionValues            $checked Problems found
+     *
+     * @return array<string, integer>
+     */
+    private static function links(array $links, OptionValues $checked): array
+    {
+        $maximum = $checked->integer($links['maximum'] ?? null, 1, 0, 'links.maximum');
+        $parameters = $links['parameters'] ?? null;
+        $limits = [];
+        foreach (\is_array($parameters) ? $parameters : [$parameters] as $field => $limit) {
+            if (\is_string($field)) {
+                $limits[$field] = $checked->integer($limit, $maximum, 0, 'links.parameters.' . $field);
+
+                continue;
+            }
+
+            foreach (self::names([$limit]) as $name) {
+                $limits[$name] = $maximum;
+            }
+        }
+
+        return $limits;
     }
 
     /**

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9a5578c304012f6a502a0654e40a43fc",
+    "content-hash": "82137969aa6876598f49926b428be72e",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -891,22 +891,22 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "8.6.2",
+            "version": "8.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "d55f64afcb060d98a911f6c078e87059092f2aea"
+                "reference": "a3ffebc7223679af42c81b7047ae660e854540cc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/d55f64afcb060d98a911f6c078e87059092f2aea",
-                "reference": "d55f64afcb060d98a911f6c078e87059092f2aea",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/a3ffebc7223679af42c81b7047ae660e854540cc",
+                "reference": "a3ffebc7223679af42c81b7047ae660e854540cc",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
                 "guzzlehttp/promises": "^3.2",
-                "guzzlehttp/psr7": "^3.6",
+                "guzzlehttp/psr7": "^3.6.1",
                 "php": "^7.4 || ^8.0",
                 "psr/http-client": "^1.0",
                 "psr/http-factory": "^1.0",
@@ -998,7 +998,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/8.6.2"
+                "source": "https://github.com/guzzle/guzzle/tree/8.7.0"
             },
             "funding": [
                 {
@@ -1014,8 +1014,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-01T23:28:28+00:00",
-            "published-time": "2026-12-01T23:29:44+00:00"
+            "time": "2026-12-10T17:25:11+00:00",
+            "published-time": "2026-12-10T17:26:21+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -1226,16 +1226,16 @@
         },
         {
             "name": "jkphl/antibot",
-            "version": "v3.0.0",
+            "version": "v3.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/jkphl/antibot.git",
-                "reference": "fdb3c87e73ee83679a3e654f5c1534a952dc748e"
+                "reference": "c4c4668e5c96de63a0af245af674f19dbde00d87"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/jkphl/antibot/zipball/fdb3c87e73ee83679a3e654f5c1534a952dc748e",
-                "reference": "fdb3c87e73ee83679a3e654f5c1534a952dc748e",
+                "url": "https://api.github.com/repos/jkphl/antibot/zipball/c4c4668e5c96de63a0af245af674f19dbde00d87",
+                "reference": "c4c4668e5c96de63a0af245af674f19dbde00d87",
                 "shasum": ""
             },
             "require": {
@@ -1285,8 +1285,8 @@
                 "issues": "https://github.com/jkphl/antibot/issues",
                 "source": "https://github.com/jkphl/antibot"
             },
-            "time": "2026-11-28T17:01:17+00:00",
-            "published-time": "2026-11-28T17:01:26+00:00"
+            "time": "2026-12-11T09:49:58+00:00",
+            "published-time": "2026-12-11T09:50:07+00:00"
         },
         {
             "name": "lolli42/finediff",

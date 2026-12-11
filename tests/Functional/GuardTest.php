@@ -191,6 +191,7 @@ final class GuardTest extends FunctionalTestCase
                 'contact' => 'antibot@example.org',
                 'expired' => false,
                 'repeated' => false,
+                'refused' => false,
                 'level' => 2,
             ],
             $guard->view(),
@@ -586,6 +587,26 @@ final class GuardTest extends FunctionalTestCase
                 ['message' => 'See https://a.example.org/ and https://b.example.org/'],
                 ['message' => 'See https://a.example.org/'],
             ],
+            'a link in a field without any' => [
+                ['links' => ['parameters' => ['name' => 0, 'message' => 1]]],
+                ['name' => 'Big win > https://a.example.org/x', 'message' => 'Hello'],
+                ['name' => 'Ada', 'message' => 'See https://www.example.org/x'],
+            ],
+            'too many links beside a field without any' => [
+                ['links' => ['parameters' => ['name' => 0, 'message' => 1]]],
+                ['name' => 'Ada', 'message' => 'https://a.example.org/ https://b.example.org/'],
+                ['name' => 'Ada', 'message' => 'See https://a.example.org/'],
+            ],
+            'repeatedLinks' => [
+                ['repeatedLinks' => ['parameters' => ['name', 'message']]],
+                ['name' => 'Big win > https://a.example.org/x', 'message' => 'Congrats >> https://a.example.org/x'],
+                ['name' => 'https://a.example.org/x', 'message' => 'See https://b.example.org/x'],
+            ],
+            'a link instead of words' => [
+                ['plausibility' => ['message' => ['minWords' => 5]]],
+                ['message' => 'Congrats > https://a.example.org/WtS88rxvlWLPJWOTc'],
+                ['message' => 'Please have a look at https://a.example.org/x'],
+            ],
             'equality' => [
                 ['equality' => ['parameters' => ['name', 'message']]],
                 ['name' => 'Cheap pills', 'message' => 'Cheap pills'],
@@ -608,6 +629,128 @@ final class GuardTest extends FunctionalTestCase
             self::assertSame(Verdict::Refused, $this->submit($refused, $options)->judge(), $check);
             self::assertSame(Verdict::Accepted, $this->submit($accepted, $options)->judge(), $check);
         }
+    }
+
+    /**
+     * Content a person may send as well is refused without a ban, unless the form says otherwise or a check for bots
+     * fails besides; the visitor sees the same either way
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function contentIsRefusedWithoutABan(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/Stopwords.csv');
+        $content = ['name' => 'See https://a.example.org/x', 'message' => 'See https://a.example.org/x'];
+        $options = [
+            ...self::OPTIONS,
+            'plausibility' => ['message' => ['minWords' => 5]],
+            'links' => ['parameters' => ['name' => 0]],
+            'repeatedLinks' => ['parameters' => ['name', 'message']],
+            'equality' => ['parameters' => ['name', 'message']],
+            'stopwords' => ['parameters' => ['message']],
+        ];
+
+        $spared = $this->submit($content, $options);
+        self::assertSame(Verdict::Refused, $spared->judge());
+        self::assertSame([], $this->bans());
+        self::assertFalse($spared->isBanned());
+
+        $strict = $this->submit($content, [...$options, 'withoutBan' => ['links']]);
+        self::assertSame(Verdict::Refused, $strict->judge());
+        self::assertCount(1, $this->bans(), 'A check the form does not name bans');
+        self::assertSame(
+            array_diff_key($spared->view(), ['fields' => true]),
+            array_diff_key($strict->view(), ['fields' => true]),
+            'The notice does not tell a ban from a refusal without one',
+        );
+    }
+
+    /**
+     * A stopword bans, whatever else fails besides, unless the form spares it
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aCheckForBotsBansBesideContent(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/Stopwords.csv');
+        $options = [
+            ...self::OPTIONS,
+            'plausibility' => ['message' => ['minWords' => 5]],
+            'stopwords' => ['parameters' => ['message']],
+        ];
+
+        $spared = [...$options, 'withoutBan' => ['plausibility', 'stopwords']];
+        self::assertSame(Verdict::Refused, $this->submit(['message' => 'Casino'], $spared)->judge());
+        self::assertSame([], $this->bans(), 'A form may spare stopwords as well');
+
+        self::assertSame(Verdict::Refused, $this->submit(['message' => 'Casino'], $options)->judge());
+        self::assertCount(1, $this->bans());
+    }
+
+    /**
+     * A filled honeypot bans, even if the content would be refused without a ban
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function aHoneypotBansBesideContent(): void
+    {
+        $options = [...self::OPTIONS, 'plausibility' => ['message' => ['minWords' => 5]]];
+        $trapped = $this->submit(['message' => 'Hi'], $options, ['email' => 'bot@example.org']);
+
+        self::assertSame(Verdict::Refused, $trapped->judge());
+        self::assertCount(1, $this->bans());
+    }
+
+    /**
+     * The log has the seconds a form was open before it was sent, and nothing about the client
+     *
+     * @return void
+     *
+     * @throws AntibotArgumentException If a field has an invalid name
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     * @throws NoSuchCacheException If the cache is missing
+     * @throws RuntimeException If the checks are set up twice
+     */
+    #[Test]
+    public function theLogHasTheSecondsAFormWasOpen(): void
+    {
+        $this->wait = 42;
+        $this->logger = new CollectingLogger();
+        $this->submit(['message' => 'Hello'], self::OPTIONS)->judge();
+
+        $expected = [
+            'level' => 'info',
+            'message' => 'The protective fields of a submission passed',
+            'context' => ['form' => 'contact', 'seconds' => 42],
+        ];
+        self::assertSame([$expected], $this->passed());
+
+        $this->logger = new CollectingLogger();
+        $this->submit(['message' => 'Hello'], ['times' => false])->judge();
+        $this->submit(['message' => 'Hello'], self::OPTIONS, ['email' => 'bot@example.org'])->judge();
+        self::assertSame([], $this->passed(), 'Neither a form without times nor a refused one has an age to log');
     }
 
     /**
@@ -751,6 +894,19 @@ final class GuardTest extends FunctionalTestCase
         $trapped = $this->submit($values, $options, ['email' => 'bot@example.org']);
         self::assertSame(Verdict::Refused, $trapped->judge(), 'Repeated content spares no bot its ban');
         self::assertCount(1, $this->bans());
+    }
+
+    /**
+     * Records of the log about submissions whose protective fields passed
+     *
+     * @return list<array{level: mixed, message: string, context: array<array-key, mixed>}>
+     */
+    private function passed(): array
+    {
+        return array_values(array_filter(
+            $this->logger->records ?? [],
+            static fn(array $record): bool => str_contains($record['message'], 'protective fields of a submission'),
+        ));
     }
 
     /**

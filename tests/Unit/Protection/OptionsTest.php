@@ -84,6 +84,7 @@ final class OptionsTest extends UnitTestCase
             'honeypots' => ['website' => 'url'],
             'plausibility' => ['message' => ['minWords' => '5', 'maxLength' => 5000], 'name' => []],
             'links' => ['parameters' => ['message', ' ', 'subject'], 'maximum' => 0],
+            'repeatedLinks' => ['parameters' => ['name', 'message']],
             'equality' => ['parameters' => 'name', 'tolerance' => 2],
             'parameterSet' => [
                 'expected' => ['name', 'address[city]'],
@@ -101,8 +102,8 @@ final class OptionsTest extends UnitTestCase
 
         self::assertSame(['website' => 'url'], $options->honeypots);
         self::assertSame(['message' => ['minWords' => 5, 'maxLength' => 5000]], $options->plausibility);
-        self::assertSame(['message', 'subject'], $options->links);
-        self::assertSame(0, $options->linkMaximum, 'A maximum of 0 means no links');
+        self::assertSame(['message' => 0, 'subject' => 0], $options->links, 'A maximum of 0 means no links');
+        self::assertSame(['name', 'message'], $options->repeatedLinks);
         self::assertSame(['name'], $options->equality);
         self::assertSame(2, $options->equalityTolerance);
         self::assertSame(['name', 'address[city]'], $options->expected);
@@ -117,6 +118,37 @@ final class OptionsTest extends UnitTestCase
         self::assertSame([5, 2, 60], [$options->minimum, $options->followup, $options->maximum]);
         self::assertFalse($options->ban);
         self::assertSame([], $options->problems);
+    }
+
+    /**
+     * A field may have a maximum of links of its own; one without, or with an invalid one, gets that of the check
+     *
+     * @return void
+     *
+     * @throws InvalidOptionException If an option is unknown
+     */
+    #[Test]
+    public function aFieldMayHaveItsOwnMaximumOfLinks(): void
+    {
+        $options = Options::fromArray([
+            'links' => [
+                'parameters' => ['name' => 0, 'subject' => '1', 'website' => 'many', 'message', 'note' => null],
+                'maximum' => 2,
+            ],
+        ], new Settings());
+
+        self::assertSame(
+            ['name' => 0, 'subject' => 1, 'website' => 2, 'message' => 2, 'note' => 2],
+            $options->links,
+        );
+        self::assertCount(1, $options->problems);
+        self::assertStringContainsString('links.parameters.website', $options->problems[0]);
+        self::assertTrue($options->checksContent());
+        self::assertTrue(new Options(repeatedLinks: ['name'])->checksContent());
+        self::assertSame(
+            ['message' => 1],
+            Options::fromArray(['links' => ['parameters' => 'message']], new Settings())->links,
+        );
     }
 
     /**
@@ -143,7 +175,7 @@ final class OptionsTest extends UnitTestCase
 
         self::assertSame(['website' => 'url'], $options->honeypots);
         self::assertSame(['message' => ['minWords' => 5]], $options->plausibility, 'An empty limit refuses nothing');
-        self::assertSame(1, $options->linkMaximum);
+        self::assertSame(['message' => 1], $options->links);
         self::assertSame(1, $options->equalityTolerance);
         self::assertSame(86400, $options->duplicateLifetime);
         self::assertSame('GET-POST', $options->methods);
@@ -179,9 +211,11 @@ final class OptionsTest extends UnitTestCase
     public static function misspelt(): iterable
     {
         yield 'unknown option' => [['stopword' => ['parameters' => ['message']]]];
+        yield 'unknown check without a ban' => [['withoutBan' => ['honeypots']]];
         yield 'unknown rule' => [['plausibility' => ['message' => ['minword' => 5]]]];
         yield 'rules without a field' => [['plausibility' => ['minWords' => 5]]];
         yield 'unknown key of a check' => [['links' => ['parameters' => ['message'], 'max' => 1]]];
+        yield 'maximum of repeated links' => [['repeatedLinks' => ['parameters' => ['message'], 'maximum' => 1]]];
         yield 'list instead of a map' => [['links' => ['message']]];
         yield 'name instead of a map' => [['stopwords' => 'message']];
         yield 'list of duplicates' => [['duplicates' => ['subject']]];

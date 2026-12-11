@@ -45,7 +45,8 @@ enum Verdict
     case Repeated;
 
     /**
-     * The submission failed a check or came without the protective fields; the client is banned if the form says so
+     * The submission failed a check or came without the protective fields; the client is banned if the form says so and
+     * the check is none that refuses without a ban, and the notice is the same either way
      */
     case Refused;
 

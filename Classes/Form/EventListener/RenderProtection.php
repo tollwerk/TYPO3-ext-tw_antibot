@@ -119,6 +119,7 @@ final readonly class RenderProtection
         $class = \is_array($attributes) ? $attributes['class'] ?? '' : '';
         $form->setRenderingOption('antibotContact', $guard->contact());
         $form->setRenderingOption('antibotRepeated', Verdict::Repeated === $guard->verdict());
+        $form->setRenderingOption('antibotRefused', Verdict::Refused === $guard->verdict());
         $form->setRenderingOption('antibotClass', \is_string($class) ? $class : '');
         $form->setRenderingOption('antibotLevel', $guard->level());
         $form->setRenderingOption('templateName', self::NOTICE);

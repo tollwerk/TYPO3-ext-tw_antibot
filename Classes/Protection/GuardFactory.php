@@ -26,6 +26,7 @@ use Jkphl\Antibot\Ports\Validators\HoneypotValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterEqualityValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterLinkValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterPlausibilityValidator;
+use Jkphl\Antibot\Ports\Validators\ParameterRepeatedLinkValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterSetValidator;
 use Jkphl\Antibot\Ports\Validators\ParameterStopwordValidator;
 use Psr\Http\Message\ServerRequestInterface;
@@ -232,13 +233,7 @@ final class GuardFactory
             $antibot->addValidator(new ParameterPlausibilityValidator($rules, ParameterPlausibilityValidator::POST));
         }
 
-        if ([] !== $options->links) {
-            $antibot->addValidator(new ParameterLinkValidator(
-                $this->qualifyAll($scope, $options->links),
-                $options->linkMaximum,
-                ParameterLinkValidator::POST,
-            ));
-        }
+        $this->addLinkChecks($antibot, $options, $scope);
 
         if ([] !== $options->equality) {
             $antibot->addValidator(new ParameterEqualityValidator(
@@ -281,6 +276,43 @@ final class GuardFactory
         $antibot->addValidator($duplicates);
 
         return $duplicates;
+    }
+
+    /**
+     * Add the checks of links the form asks for
+     *
+     * @param Antibot      $antibot Checks
+     * @param Options      $options Options
+     * @param list<string> $scope   Names the form submits its fields under
+     *
+     * @return void
+     *
+     * @throws InvalidArgumentException If a field of the form has an invalid name
+     */
+    private function addLinkChecks(Antibot $antibot, Options $options, array $scope): void
+    {
+        // One check has one maximum for all of its fields
+        $fields = [];
+        foreach ($options->links as $field => $maximum) {
+            $fields[$maximum][] = (string) $field;
+        }
+
+        foreach ($fields as $maximum => $names) {
+            $antibot->addValidator(new ParameterLinkValidator(
+                $this->qualifyAll($scope, $names),
+                $maximum,
+                ParameterLinkValidator::POST,
+            ));
+        }
+
+        if ([] === $options->repeatedLinks) {
+            return;
+        }
+
+        $antibot->addValidator(new ParameterRepeatedLinkValidator(
+            $this->qualifyAll($scope, $options->repeatedLinks),
+            ParameterRepeatedLinkValidator::POST,
+        ));
     }
 
     /**

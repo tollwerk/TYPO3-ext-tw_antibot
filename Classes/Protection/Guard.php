@@ -50,6 +50,7 @@ use TYPO3\CMS\Core\Http\NormalizedParams;
  *     contact: string,
  *     expired: boolean,
  *     repeated: boolean,
+ *     refused: boolean,
  *     level: integer,
  * }
  *
@@ -76,6 +77,22 @@ final class Guard
      * @var integer
      */
     private const int RECORD = 1048576;
+
+    /**
+     * Check of content each error comes from
+     *
+     * @var array<integer, string>
+     */
+    private const array CHECKS = [
+        ContentValidationException::TOO_FEW_WORDS => 'plausibility',
+        ContentValidationException::TOO_MANY_WORDS => 'plausibility',
+        ContentValidationException::TOO_SHORT => 'plausibility',
+        ContentValidationException::TOO_LONG => 'plausibility',
+        ContentValidationException::TOO_MANY_LINKS => 'links',
+        ContentValidationException::REPEATED_LINK => 'repeatedLinks',
+        ContentValidationException::REPEATED_VALUE => 'equality',
+        ContentValidationException::STOPWORD => 'stopwords',
+    ];
 
     /**
      * Result of the checks, once run
@@ -251,6 +268,7 @@ final class Guard
             'contact' => $this->settings->contact,
             'expired' => Verdict::Expired === $this->verdict,
             'repeated' => Verdict::Repeated === $this->verdict,
+            'refused' => Verdict::Refused === $this->verdict,
             'level' => $this->options->level,
         ];
     }
@@ -438,6 +456,10 @@ final class Guard
         }
 
         $verdict = $fields ? $this->conclude($this->result(), $this->request) : Verdict::Accepted;
+        if ($fields && Verdict::Accepted === $verdict) {
+            $this->logAge();
+        }
+
         if (Verdict::Accepted !== $verdict || !$content instanceof ServerRequestInterface) {
             return $verdict;
         }
@@ -448,6 +470,27 @@ final class Guard
         return $this->content instanceof Antibot
             ? $this->conclude($this->content->validate($content), $content)
             : Verdict::Accepted;
+    }
+
+    /**
+     * Log how long the form was open before it was sent, which shows whether a longer minimum would keep bots out
+     *
+     * The time is the one the form was handed out at, whose signature passed. Without the check of times, nothing has
+     * checked what the client sent as the time.
+     *
+     * @return void
+     */
+    private function logAge(): void
+    {
+        $timestamp = OptionValues::toInteger($this->antibot->getData()['ts'] ?? null);
+        if (null === $timestamp || !$this->options->timing) {
+            return;
+        }
+
+        $this->logger->info('The protective fields of a submission passed', [
+            'form' => $this->antibot->getPrefix(),
+            'seconds' => $this->antibot->getClock()->now() - $timestamp,
+        ]);
     }
 
     /**
@@ -484,11 +527,35 @@ final class Guard
         ]);
 
         // A submission without the fields may come from a page of another site, sent from the browser of a visitor
-        if ($this->options->ban && !$result->isSkipped()) {
+        if ($this->options->ban && !$result->isSkipped() && !$this->isSpared($result)) {
             $this->ban($reason, $request);
         }
 
         return Verdict::Refused;
+    }
+
+    /**
+     * Whether only checks failed that refuse without a ban
+     *
+     * The notice is the same as after a refusal that bans, so that a bot learns nothing about the checks. Content
+     * sent before earns no ban beside them either.
+     *
+     * @param ValidationResultInterface $result Result of the checks, not valid
+     *
+     * @return boolean
+     */
+    private function isSpared(ValidationResultInterface $result): bool
+    {
+        $errors = $result->getErrors();
+        if ([] === $errors || $result->isBlacklisted()) {
+            return false;
+        }
+
+        return array_all(
+            $errors,
+            fn(ErrorException $error): bool => ContentValidationException::REPEATED_CONTENT === $error->getCode()
+                || \in_array(self::CHECKS[$error->getCode()] ?? '', $this->options->withoutBan, true),
+        );
     }
 
     /**
