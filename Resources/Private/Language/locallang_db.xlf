@@ -43,6 +43,9 @@
 			<trans-unit id="common.classAttribute">
 				<source>Notice classes: Empty means the notice keeps the classes of the form itself</source>
 			</trans-unit>
+			<trans-unit id="common.refusedPage">
+				<source>Page for refused submissions: Empty means the notice takes the place of the form</source>
+			</trans-unit>
 			<trans-unit id="contact.email">
 				<source>E-mail address offered to a client whose form is blocked</source>
 			</trans-unit>

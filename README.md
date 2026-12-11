@@ -59,13 +59,15 @@ Then, in this order:
    plugin.tx_twantibot.persistence.storagePid = 42
    plugin.tx_twantibot.settings.contact.email = info@example.com
    plugin.tx_twantibot.settings.classAttribute =
+   plugin.tx_twantibot.settings.refusedPage =
    ```
 
    Without `storagePid` the records land on the root page. Without `contact.email` the
    notice simply leaves out the paragraph offering an address. `classAttribute` decides what
    the notice is wrapped in — empty means it keeps the classes the form itself would have
    carried, which is right until a grid layout puts a form in a narrower column than a block
-   of text.
+   of text. `refusedPage` is the page a refused submission is sent to, see
+   [The notice](#the-notice).
 
 The three database tables are created by the usual schema update.
 
@@ -132,6 +134,12 @@ blame — a person who ran into a false positive reads the same sentences as a s
 operator, and both must be able to act on them. Right after a submission was refused, it
 says that nothing was transmitted, in the same words whether the client is banned or not.
 Whoever is banned already reads that the form is unavailable.
+
+Set `settings.refusedPage` to the UID of a page, and a refused submission is redirected
+there with status 303, banned or not, just as a confirmation has a page of its own. Its text
+is yours to write: that nothing was transmitted, and how to reach you. Keep the page out of
+menus and search engines. Without it, or while it is hidden or missing, the notice takes the
+place of the form, as it always does for a client that is banned already.
 
 Override `Resources/Private/Templates/AntibotBlocked.html` through
 `plugin.tx_twantibot.view.templateRootPath` to word it differently. The address from

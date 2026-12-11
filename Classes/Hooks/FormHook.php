@@ -35,6 +35,8 @@ use Tollwerk\TwAntibot\Store\BlacklistStore;
 use Tollwerk\TwAntibot\Store\CacheStore;
 use Tollwerk\TwAntibot\Store\StopwordList;
 use TYPO3\CMS\Core\Http\ApplicationType;
+use TYPO3\CMS\Core\Http\ImmediateResponseException;
+use TYPO3\CMS\Core\Http\RedirectResponse;
 use TYPO3\CMS\Core\SingletonInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Configuration\ConfigurationManagerInterface;
@@ -374,6 +376,8 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
      *
      * @param FormRuntime $formRuntime            Form runtime
      * @param RootRenderableInterface $renderable  Renderable
+     *
+     * @throws ImmediateResponseException If a refused submission has a page of its own
      */
     public function beforeRendering(FormRuntime $formRuntime, RootRenderableInterface $renderable): void
     {
@@ -416,8 +420,41 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
             $this->ban($renderable->getIdentifier(), $reason);
         }
 
+        $this->redirectRefused();
+
         $renderable->setRenderingOption(self::OPTION_REFUSED, true);
         $this->block($renderable);
+    }
+
+    /**
+     * Send a refused submission to the page the installation keeps for it
+     *
+     * A page of its own says nothing but that the submission was not transmitted, just as
+     * the confirmation has a page of its own. The target is the same with and without a
+     * ban. A page that is not set, hidden or missing has no address; the notice then takes
+     * the place of the form, because a redirect would end on the home page without a word.
+     *
+     * @throws ImmediateResponseException If there is such a page
+     */
+    protected function redirectRefused(): void
+    {
+        $this->getInstallationDefaults();
+        $page       = intval($this->settings['refusedPage'] ?? 0);
+        $controller = $GLOBALS['TSFE'] ?? null;
+        if (($page <= 0) || !($controller instanceof TypoScriptFrontendController)) {
+            return;
+        }
+
+        $url = strval($controller->cObj->typoLink_URL(['parameter' => $page]));
+        if (!strlen($url)) {
+            $this->logger->warning('Antibot cannot link to the page for refused submissions', ['page' => $page]);
+
+            return;
+        }
+
+        throw new ImmediateResponseException(
+            new RedirectResponse(GeneralUtility::locationHeaderUrl($url), 303, ['Cache-Control' => 'private, no-store'])
+        );
     }
 
     /**

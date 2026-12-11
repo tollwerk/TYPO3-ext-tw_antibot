@@ -18,13 +18,15 @@
 
     Right after a submission was refused, the notice says that it was not transmitted —
     in the same words whether the client is banned or not, so that they give nothing away.
+    It then takes the focus, and it always keeps the id of the form, which the action of
+    the form jumps to: otherwise the page would open at its top, with the notice out of sight.
 
     A project that wants its own wording drops an AntibotBlocked.html of its own into any
     of its template paths; they all sit above this one.
 
 --></f:comment>
 <f:variable name="antibotMessage">{f:if(condition: form.renderingOptions.antibotRefused, then: 'refused', else: 'blocked')}</f:variable>
-<div class="{form.renderingOptions.antibotClass} Antibot-blocked" role="alert">
+<div id="{form.identifier}" class="{form.renderingOptions.antibotClass} Antibot-blocked" role="alert" tabindex="-1"{f:if(condition: form.renderingOptions.antibotRefused, then: ' autofocus')}>
     <p><strong><f:translate key="LLL:EXT:tw_antibot/Resources/Private/Language/locallang.xlf:{antibotMessage}.headline"/></strong></p>
     <p><f:translate key="LLL:EXT:tw_antibot/Resources/Private/Language/locallang.xlf:{antibotMessage}.explanation"/></p>
     <f:if condition="{form.renderingOptions.antibotContact}">

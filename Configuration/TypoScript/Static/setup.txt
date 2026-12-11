@@ -27,6 +27,11 @@ plugin.tx_twantibot {
         # form's classes are a form's, so a project that has a plainer container for a
         # block of text names it here.
         classAttribute = {$plugin.tx_twantibot.settings.classAttribute}
+
+        # The page a refused submission is sent to. Empty means the notice takes the place
+        # of the form.
+        refusedPage = {$plugin.tx_twantibot.settings.refusedPage}
+
         banning {
             enable = {$plugin.tx_twantibot.settings.banning.enable}
             period = {$plugin.tx_twantibot.settings.banning.period}
