@@ -168,7 +168,10 @@ change to a form's checks.
 
 ## Ban records
 
-A submission refused without a ban (`withoutBan`) leaves no record, only its reason in the log.
+A submission refused without a ban leaves no record, only its reason in the log. That goes for
+the checks in `withoutBan` and for a form that was open longer than `time.maximum`: whoever
+takes long to write is no bot. Its signature has to be genuine, though; a made-up time bans,
+and so does a submission sent too early.
 
 A ban is a record in the storage folder, and it holds the complete submission — all form
 fields, the antibot fields including the one that triggered, and the form state. That makes

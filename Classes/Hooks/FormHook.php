@@ -17,6 +17,7 @@ namespace Tollwerk\TwAntibot\Hooks;
 
 use Jkphl\Antibot\Domain\Contract\ValidationResultInterface;
 use Jkphl\Antibot\Infrastructure\Exceptions\ContentValidationException;
+use Jkphl\Antibot\Infrastructure\Exceptions\HmacValidationException;
 use Jkphl\Antibot\Ports\Antibot;
 use Jkphl\Antibot\Ports\Validators\BanValidator;
 use Jkphl\Antibot\Ports\Validators\HmacValidator;
@@ -34,6 +35,7 @@ use Psr\Log\NullLogger;
 use Tollwerk\TwAntibot\Store\BlacklistStore;
 use Tollwerk\TwAntibot\Store\CacheStore;
 use Tollwerk\TwAntibot\Store\StopwordList;
+use Tollwerk\TwAntibot\Validation\AgelessHmacValidator;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Http\ImmediateResponseException;
 use TYPO3\CMS\Core\Http\RedirectResponse;
@@ -416,7 +418,7 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
         ]);
 
         $configuration = $this->getConfiguration($renderable);
-        if (!empty($configuration['ban']) && !$this->isSpared($result, $configuration)) {
+        if (!empty($configuration['ban']) && !$this->isSpared($result, $configuration, $renderable->getIdentifier())) {
             $this->ban($renderable->getIdentifier(), $reason);
         }
 
@@ -424,6 +426,35 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
 
         $renderable->setRenderingOption(self::OPTION_REFUSED, true);
         $this->block($renderable);
+    }
+
+    /**
+     * Tell whether the only thing wrong with an armor is its age
+     *
+     * Too early is reported just like too late, and so is a made-up time nobody signed.
+     * Only an armor that was handed out here and has outlived its time belongs to somebody
+     * who took long to write.
+     *
+     * @param string $identifier   Form identifier
+     * @param array $configuration Antibot configuration
+     *
+     * @return bool The armor is genuine, but too old
+     */
+    protected function isExpired(string $identifier, array $configuration): bool
+    {
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        $antibot = $this->instances[$identifier] ?? null;
+        if (($request === null) || ($antibot === null) || !is_array($configuration['times'] ?? null)) {
+            return false;
+        }
+
+        $configuration['times']['maximum'] = AgelessHmacValidator::MAXIMUM_SUBMISSION;
+        try {
+            return $this->configureHmacValidator(new AgelessHmacValidator(), $configuration)
+                ->validate($request, $antibot);
+        } catch (\Exception $e) {
+            return false;
+        }
     }
 
     /**
@@ -460,18 +491,27 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
     /**
      * Tell whether a submission failed nothing but checks that refuse without a ban
      *
-     * A link too many or a message too short happens to people as well. The notice is the
-     * same as after a refusal that bans, so that a bot learns nothing about the checks.
+     * A link too many or a message too short happens to people as well, and so does a form
+     * left open for too long. The notice is the same as after a refusal that bans, so that
+     * a bot learns nothing about the checks.
      *
      * @param ValidationResultInterface $result Validation result
      * @param array $configuration              Antibot configuration
+     * @param string $identifier                Form identifier
      *
      * @return bool Whether the client is spared a ban
      */
-    protected function isSpared(ValidationResultInterface $result, array $configuration): bool
+    protected function isSpared(ValidationResultInterface $result, array $configuration, string $identifier): bool
     {
         $errors = $result->getErrors();
         foreach ($errors as $error) {
+            if (
+                ($error->getCode() === HmacValidationException::INVALID_REQUEST_TIMING)
+                && $this->isExpired($identifier, $configuration)
+            ) {
+                continue;
+            }
+
             $check = self::CONTENT_CHECKS[$error->getCode()] ?? null;
             if (($check === null) || !in_array($check, (array)$configuration['withoutBan'], true)) {
                 return false;
@@ -1018,8 +1058,19 @@ class FormHook implements SingletonInterface, LoggerAwareInterface
      */
     protected function createHmacValidator(array $configuration): HmacValidator
     {
-        $hmacValidator = new HmacValidator();
+        return $this->configureHmacValidator(new HmacValidator(), $configuration);
+    }
 
+    /**
+     * Set the request methods and the times an HMAC validator judges by
+     *
+     * @param HmacValidator $hmacValidator HMAC validator
+     * @param array $configuration         Antibot configuration
+     *
+     * @return HmacValidator HMAC validator
+     */
+    protected function configureHmacValidator(HmacValidator $hmacValidator, array $configuration): HmacValidator
+    {
         // The order of request methods a form is expected to travel, e.g. "GET-POST"
         if (!empty($configuration['methods'])) {
             $methods = GeneralUtility::trimExplode('-', strtoupper($configuration['methods']), true, 2);
