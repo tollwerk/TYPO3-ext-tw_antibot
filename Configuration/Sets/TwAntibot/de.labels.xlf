@@ -31,6 +31,14 @@
                 <source>Email address offered to a visitor whose form is closed; empty for the contact address for mails</source>
                 <target state="translated">Mailadresse, die einer Person angeboten wird, deren Formular geschlossen ist; leer für die Kontaktadresse der Mails</target>
             </trans-unit>
+            <trans-unit id="settings.twAntibot.refusedPage" resname="settings.twAntibot.refusedPage">
+                <source>Page for refused submissions</source>
+                <target state="translated">Seite für abgelehnte Einsendungen</target>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.refusedPage" resname="settings.description.twAntibot.refusedPage">
+                <source>Page a refused submission is redirected to, banned or not; without one, a notice takes the place of the form</source>
+                <target state="translated">Seite, auf die eine abgelehnte Einsendung weitergeleitet wird, mit und ohne Sperre; ohne sie tritt ein Hinweis an die Stelle des Formulars</target>
+            </trans-unit>
             <trans-unit id="settings.twAntibot.ban" resname="settings.twAntibot.ban">
                 <source>Ban after a refusal</source>
                 <target state="translated">Nach einer Ablehnung sperren</target>

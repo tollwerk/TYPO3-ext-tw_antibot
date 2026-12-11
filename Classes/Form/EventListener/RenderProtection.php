@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace Tollwerk\TwAntibot\Form\EventListener;
 
+use InvalidArgumentException as SplArgumentException;
 use Jkphl\Antibot\Domain\Exceptions\RuntimeException;
 use Jkphl\Antibot\Ports\Exceptions\InvalidArgumentException;
 use Tollwerk\TwAntibot\Exception\InvalidOptionException;
@@ -22,12 +23,16 @@ use Tollwerk\TwAntibot\Form\FormGuards;
 use Tollwerk\TwAntibot\Protection\Guard;
 use Tollwerk\TwAntibot\Protection\Verdict;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
+use TYPO3\CMS\Core\Http\PropagateResponseException;
+use TYPO3\CMS\Core\Http\RedirectResponse;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Form\Domain\Exception\TypeDefinitionNotFoundException;
 use TYPO3\CMS\Form\Domain\Exception\TypeDefinitionNotValidException;
 use TYPO3\CMS\Form\Domain\Model\FormDefinition;
 use TYPO3\CMS\Form\Domain\Model\FormElements\Page;
 use TYPO3\CMS\Form\Domain\Runtime\FormRuntime;
 use TYPO3\CMS\Form\Event\BeforeRenderableIsRenderedEvent;
+use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 
 /**
  * Renders a protected form of EXT:form with its protective fields, or the notice in its place
@@ -80,6 +85,8 @@ final readonly class RenderProtection
      * @throws TypeDefinitionNotValidException If the element is configured wrongly
      * @throws InvalidArgumentException If a field of the form has an invalid name
      * @throws InvalidOptionException If an option of the form is unknown or in a shape that cannot be read
+     * @throws PropagateResponseException If a refused submission has a page of its own, with the redirect to it
+     * @throws SplArgumentException If the redirect cannot be created
      * @throws RuntimeException If the checks are set up twice
      */
     public function __invoke(BeforeRenderableIsRenderedEvent $event): void
@@ -97,12 +104,50 @@ final readonly class RenderProtection
         // The form and its notice belong to one client alike
         $guard->keepPagePrivate();
         if ($guard->isBanned() || true === $guard->verdict()?->isClosed()) {
+            $this->redirect($event->formRuntime, $guard);
             $this->close($form, $guard);
 
             return;
         }
 
         $this->arm($event->formRuntime, $form, $guard);
+    }
+
+    /**
+     * Send a refused submission to the page the site keeps for it, the same with and without a ban
+     *
+     * A page that is hidden or missing has no address. A redirect would end on the home page without a word, so the
+     * notice takes the place of the form.
+     *
+     * @param FormRuntime $runtime Runtime of the form
+     * @param Guard       $guard   Guard
+     *
+     * @return void
+     *
+     * @throws PropagateResponseException If there is such a page
+     * @throws SplArgumentException If the redirect cannot be created
+     */
+    private function redirect(FormRuntime $runtime, Guard $guard): void
+    {
+        $request = $runtime->getRequest();
+        $content = $request->getAttribute('currentContentObject');
+        if (
+            Verdict::Refused !== $guard->verdict()
+            || 0 === $guard->refusedPage()
+            || !$content instanceof ContentObjectRenderer
+        ) {
+            return;
+        }
+
+        $url = $content->createUrl(['parameter' => $guard->refusedPage()]);
+        if ('' === $url) {
+            return;
+        }
+
+        throw new PropagateResponseException(
+            new RedirectResponse(GeneralUtility::locationHeaderUrl($url, $request), 303),
+            1797000000,
+        );
     }
 
     /**

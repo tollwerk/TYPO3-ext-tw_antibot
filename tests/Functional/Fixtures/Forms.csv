@@ -1,10 +1,12 @@
 "pages"
-,"uid","pid","title","slug","doktype","is_siteroot"
-,1,0,"Contact","/",1,1
-,2,1,"Steps","/steps",1,0
-,3,1,"Plain","/plain",1,0
-,4,1,"Bans","/bans",254,0
-,5,1,"Switched on","/switched-on",1,0
-,6,1,"Checked","/checked",1,0
-,7,1,"Three","/three",1,0
-,8,1,"Expected","/expected",1,0
+,"uid","pid","title","slug","doktype","is_siteroot","hidden"
+,1,0,"Contact","/",1,1,0
+,2,1,"Steps","/steps",1,0,0
+,3,1,"Plain","/plain",1,0,0
+,4,1,"Bans","/bans",254,0,0
+,5,1,"Switched on","/switched-on",1,0,0
+,6,1,"Checked","/checked",1,0,0
+,7,1,"Three","/three",1,0,0
+,8,1,"Expected","/expected",1,0,0
+,9,1,"Not transmitted","/not-transmitted",1,0,0
+,10,1,"Hidden","/hidden",1,0,1

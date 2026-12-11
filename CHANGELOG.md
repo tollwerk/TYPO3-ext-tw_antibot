@@ -19,6 +19,7 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 - `links.parameters` nennt auf Wunsch je Feld eine eigene Grenze, etwa `{name: 0, message: 1}`; eine Liste von Feldern teilt sich weiter `maximum`.
 - Die Prüfung `repeatedLinks` lehnt ab, wenn mehrere Felder denselben Link tragen, auch wenn sich die Worte darum unterscheiden.
 - Die Option `withoutBan` nennt Prüfungen des Inhalts, die ablehnen, ohne zu sperren; Vorgabe `plausibility`, `links`, `repeatedLinks` und `equality`.
+- Die Einstellung `twAntibot.refusedPage` nennt eine Seite, auf die der Adapter für EXT:form jede abgelehnte Einsendung weiterleitet, statt den Hinweis an Stelle des Formulars zu zeigen; `Guard::refusedPage()` liefert sie eigenem Code.
 - Das Log nennt als `info`, wie viele Sekunden ein Formular offen war, dessen Schutzfelder bestanden.
 
 ### Geändert

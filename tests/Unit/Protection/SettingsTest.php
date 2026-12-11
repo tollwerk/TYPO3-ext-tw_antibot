@@ -63,6 +63,7 @@ final class SettingsTest extends UnitTestCase
                 'banPeriod' => 0,
                 'methods' => 'post',
                 'duplicateLifetime' => 600,
+                'refusedPage' => 12,
                 'time' => ['minimum' => 4, 'maximum' => 900, 'followup' => 2],
             ],
             'twBase' => ['mail' => ['contact' => 'hello@example.org']],
@@ -74,6 +75,7 @@ final class SettingsTest extends UnitTestCase
         self::assertSame(0, $settings->banPeriod, 'A period of 0 means a ban until somebody lifts it');
         self::assertSame('POST', $settings->methods);
         self::assertSame(600, $settings->duplicateLifetime);
+        self::assertSame(12, $settings->refusedPage);
         self::assertSame([4, 2, 900], [$settings->minimum, $settings->followup, $settings->maximum]);
         self::assertSame([], $settings->problems);
     }

@@ -12,6 +12,10 @@ settings:
     category: twAntibot
     type: string
     default: ''
+  twAntibot.refusedPage:
+    category: twAntibot
+    type: page
+    default: 0
   twAntibot.ban:
     category: twAntibot
     type: bool

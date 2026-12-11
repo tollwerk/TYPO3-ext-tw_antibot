@@ -24,6 +24,12 @@
             <trans-unit id="settings.description.twAntibot.contact" resname="settings.description.twAntibot.contact">
                 <source>Email address offered to a visitor whose form is closed; empty for the contact address for mails</source>
             </trans-unit>
+            <trans-unit id="settings.twAntibot.refusedPage" resname="settings.twAntibot.refusedPage">
+                <source>Page for refused submissions</source>
+            </trans-unit>
+            <trans-unit id="settings.description.twAntibot.refusedPage" resname="settings.description.twAntibot.refusedPage">
+                <source>Page a refused submission is redirected to, banned or not; without one, a notice takes the place of the form</source>
+            </trans-unit>
             <trans-unit id="settings.twAntibot.ban" resname="settings.twAntibot.ban">
                 <source>Ban after a refusal</source>
             </trans-unit>

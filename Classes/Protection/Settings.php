@@ -44,6 +44,7 @@ final readonly class Settings
      * @param integer      $followup          Seconds before a form may come back again
      * @param string       $methods           Order of request methods, such as "GET-POST"; any if empty
      * @param integer      $duplicateLifetime Seconds an accepted submission is remembered
+     * @param integer      $refusedPage       Page a refused submission is sent to; none if 0
      * @param list<string> $problems          Invalid settings, replaced by their defaults
      */
     public function __construct(
@@ -56,6 +57,7 @@ final readonly class Settings
         public int $followup = 1,
         public string $methods = 'GET-POST',
         public int $duplicateLifetime = 86400,
+        public int $refusedPage = 0,
         public array $problems = [],
     ) {}
 
@@ -110,6 +112,12 @@ final readonly class Settings
                 $defaults->duplicateLifetime,
                 60,
                 'twAntibot.duplicateLifetime',
+            ),
+            refusedPage: $checked->integer(
+                $values['twAntibot.refusedPage'] ?? null,
+                $defaults->refusedPage,
+                0,
+                'twAntibot.refusedPage',
             ),
             problems: $checked->problems(),
         );

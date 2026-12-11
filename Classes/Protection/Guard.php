@@ -257,6 +257,16 @@ final class Guard
     }
 
     /**
+     * Page a refused submission is sent to
+     *
+     * @return integer 0 if the notice takes the place of the form
+     */
+    public function refusedPage(): int
+    {
+        return $this->settings->refusedPage;
+    }
+
+    /**
      * Arguments of the components "twc:antibot.fields" and "twc:antibot.notice"
      *
      * @return GuardView

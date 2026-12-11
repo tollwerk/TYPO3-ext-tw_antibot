@@ -22,6 +22,7 @@ use InvalidArgumentException;
 use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Tollwerk\TwAntibot\Store\BanStore;
@@ -311,6 +312,62 @@ final class FormTest extends FunctionalTestCase
         self::assertNotNull($this->page($this->visit('/steps'))->querySelector('.AntibotNotice'));
         $plain = $this->page($this->visit('/plain'));
         self::assertNotNull($plain->querySelector('form'), 'Forms without protection stay open');
+    }
+
+    /**
+     * A site may keep a page for refused submissions: it is the same with and without a ban
+     *
+     * @return void
+     *
+     * @throws DBALException If the database fails
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    public function aRefusedSubmissionGoesToItsOwnPage(): void
+    {
+        $this->refuseOn(9);
+        $foreign = $this->submit($this->page($this->visit('/')), ['name' => 'Ada', 'message' => 'Hello'], [
+            'Origin' => 'https://evil.example',
+            'Sec-Fetch-Site' => 'cross-site',
+        ]);
+        self::assertSame(303, $foreign->getStatusCode());
+        self::assertSame('http://localhost/not-transmitted', $foreign->getHeaderLine('Location'));
+        self::assertSame([], $this->bans());
+
+        $person = $this->page($this->submit($this->page($this->visit('/')), ['name' => 'Ada', 'message' => 'Hello']));
+        self::assertStringContainsString('Thank you for your message', $this->text($person));
+
+        $machine = $this->submit($this->page($this->visit('/')), ['name' => 'Bot', 'message' => 'Pills'], wait: 0);
+        self::assertSame(303, $machine->getStatusCode());
+        self::assertSame($foreign->getHeaderLine('Location'), $machine->getHeaderLine('Location'));
+        self::assertCount(1, $this->bans());
+
+        $again = $this->page($this->visit('/'));
+        self::assertNotNull($again->querySelector('.AntibotNotice'), 'A visit of a banned client stays on its page');
+    }
+
+    /**
+     * A page for refused submissions that is hidden or missing leaves the notice in place of the form
+     *
+     * @param integer $page Page
+     *
+     * @return void
+     *
+     * @throws InvalidArgumentException If the request is invalid
+     */
+    #[Test]
+    #[TestWith([10], 'hidden')]
+    #[TestWith([99], 'missing')]
+    public function withoutAReachablePageTheNoticeStays(int $page): void
+    {
+        $this->refuseOn($page);
+        $answer = $this->page($this->submit(
+            $this->page($this->visit('/')),
+            ['name' => 'Bot', 'message' => 'Pills'],
+            wait: 0,
+        ));
+
+        self::assertNotNull($answer->querySelector('.AntibotNotice'));
     }
 
     /**
@@ -650,6 +707,25 @@ final class FormTest extends FunctionalTestCase
     private function visit(string $path): ResponseInterface
     {
         return $this->execute(new InternalRequest('http://localhost' . $path));
+    }
+
+    /**
+     * Let the site send refused submissions to a page
+     *
+     * @param integer $page Page
+     *
+     * @return void
+     */
+    private function refuseOn(int $page): void
+    {
+        $file = $this->instancePath . '/typo3conf/sites/main/config.yaml';
+        $configuration = str_replace(
+            '    storage: 4',
+            '    storage: 4' . PHP_EOL . '    refusedPage: ' . $page,
+            (string) file_get_contents($file),
+        );
+        self::assertStringContainsString('refusedPage', $configuration);
+        file_put_contents($file, $configuration);
     }
 
     /**
