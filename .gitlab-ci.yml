@@ -16,7 +16,7 @@ stages:
   - test
 
 include:
-  - component: $CI_SERVER_FQDN/tollwerk/guidelines/base@a73c052426ea5637375b3d246f32dc9c0ad1f65d
-  - component: $CI_SERVER_FQDN/tollwerk/guidelines/renovate@a73c052426ea5637375b3d246f32dc9c0ad1f65d
-  - component: $CI_SERVER_FQDN/tollwerk/guidelines/php@a73c052426ea5637375b3d246f32dc9c0ad1f65d
-  - component: $CI_SERVER_FQDN/tollwerk/guidelines/node@a73c052426ea5637375b3d246f32dc9c0ad1f65d
+  - component: $CI_SERVER_FQDN/tollwerk/guidelines/base@ef07571dc84b7bf2177acffbbbed19ea08817f53
+  - component: $CI_SERVER_FQDN/tollwerk/guidelines/renovate@ef07571dc84b7bf2177acffbbbed19ea08817f53
+  - component: $CI_SERVER_FQDN/tollwerk/guidelines/php@ef07571dc84b7bf2177acffbbbed19ea08817f53
+  - component: $CI_SERVER_FQDN/tollwerk/guidelines/node@ef07571dc84b7bf2177acffbbbed19ea08817f53
