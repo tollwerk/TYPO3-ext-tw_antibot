@@ -1053,6 +1053,8 @@ final class GuardTest extends FunctionalTestCase
     private function bans(): array
     {
         $query = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable(BanStore::TABLE);
+        // The bans end by the clock of the test, which the restrictions of TYPO3 do not know
+        $query->getRestrictions()->removeAll();
 
         return array_values($query->select('pid', 'property', 'value', 'error', 'data')
             ->from(BanStore::TABLE)
