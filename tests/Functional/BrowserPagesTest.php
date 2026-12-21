@@ -19,7 +19,7 @@ use InvalidArgumentException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Container\ContainerExceptionInterface;
-use Tollwerk\TwBase\Component\Example\Examples;
+use Tollwerk\TwKaleidoskop\Example\Examples;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Http\Uri;

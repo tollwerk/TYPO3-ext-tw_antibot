@@ -24,6 +24,7 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 
 ### Geändert
 
+- Die Tests rendern die Beispiele der Komponenten mit `tollwerk/tw-kaleidoskop`, einer neuen Entwicklungsabhängigkeit; das Lesen und Rendern der Beispiele ist aus `tw_base` dorthin umgezogen.
 - Für TYPO3 14 und PHP 8.5 neu aufgebaut, nach den tollwerk guidelines.
 - Die Einstellungen kommen aus den Einstellungen der Site statt aus TypoScript; die Kontaktadresse fällt auf `twBase.mail.contact` zurück.
 - Der Hinweis übernimmt die Klassen des Formulars, dessen Platz er einnimmt; die Einstellung `classAttribute` entfällt.

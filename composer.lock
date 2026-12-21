@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "82137969aa6876598f49926b428be72e",
+    "content-hash": "490cfb6cc51f8397f6d1b408ee4eb1ac",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -13151,6 +13151,79 @@
                 "issues": "https://code.tollwerk.net/tollwerk/guidelines/-/issues"
             },
             "time": "2026-12-14T00:07:46+00:00"
+        },
+        {
+            "name": "tollwerk/tw-kaleidoskop",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@code.tollwerk.net:tollwerk/typo3/extensions/tw-kaleidoskop.git",
+                "reference": "4d29403fb78c2deed55c1b42559092c98e99d697"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://code.tollwerk.net/api/v4/projects/tollwerk%2Ftypo3%2Fextensions%2Ftw-kaleidoskop/repository/archive.zip?sha=4d29403fb78c2deed55c1b42559092c98e99d697",
+                "reference": "4d29403fb78c2deed55c1b42559092c98e99d697",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.5",
+                "tollwerk/tw-base": "^14.0",
+                "typo3/cms-core": "^14.3",
+                "typo3/cms-extbase": "^14.3",
+                "typo3/cms-fluid": "^14.3",
+                "typo3/cms-frontend": "^14.3"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^13",
+                "saschaegerer/phpstan-typo3": "*",
+                "ssch/typo3-rector": "^3.18",
+                "tollwerk/guidelines": "dev-main",
+                "typo3/testing-framework": "^9.7"
+            },
+            "default-branch": true,
+            "type": "typo3-cms-extension",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "14.x-dev"
+                },
+                "typo3/cms": {
+                    "extension-key": "tw_kaleidoskop"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Tollwerk\\TwKaleidoskop\\": "Classes/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Tollwerk\\TwKaleidoskopComponents\\": "tests/Functional/Fixtures/Extensions/tw_kaleidoskop_components/Classes/"
+                }
+            },
+            "scripts": {
+                "post-install-cmd": [
+                    "test ! -x vendor/bin/guidelines || vendor/bin/guidelines install"
+                ],
+                "post-update-cmd": [
+                    "test ! -x vendor/bin/guidelines || vendor/bin/guidelines install"
+                ],
+                "check": [
+                    "guidelines gate"
+                ],
+                "fix": [
+                    "guidelines fix"
+                ]
+            },
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "Examples of the components of a TYPO3 website: reading, checking and rendering them, for tests and for the component library kaleidoskop",
+            "support": {
+                "source": "https://code.tollwerk.net/tollwerk/typo3/extensions/tw-kaleidoskop/-/tree/main",
+                "issues": "https://code.tollwerk.net/tollwerk/typo3/extensions/tw-kaleidoskop/-/issues"
+            },
+            "time": "2026-12-21T10:17:49+01:00"
         },
         {
             "name": "tomasvotruba/type-coverage",
