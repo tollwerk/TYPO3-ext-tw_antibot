@@ -5996,12 +5996,12 @@
             "source": {
                 "type": "git",
                 "url": "git@code.tollwerk.net:tollwerk/typo3/extensions/tw-base.git",
-                "reference": "52f3ef9ef3e6c3f6807b3f70276f35f1448648e0"
+                "reference": "e4669a0b8616a45cc7fa92bc490e84521241e47d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://code.tollwerk.net/api/v4/projects/tollwerk%2Ftypo3%2Fextensions%2Ftw-base/repository/archive.zip?sha=52f3ef9ef3e6c3f6807b3f70276f35f1448648e0",
-                "reference": "52f3ef9ef3e6c3f6807b3f70276f35f1448648e0",
+                "url": "https://code.tollwerk.net/api/v4/projects/tollwerk%2Ftypo3%2Fextensions%2Ftw-base/repository/archive.zip?sha=e4669a0b8616a45cc7fa92bc490e84521241e47d",
+                "reference": "e4669a0b8616a45cc7fa92bc490e84521241e47d",
                 "shasum": ""
             },
             "require": {
@@ -6014,11 +6014,15 @@
                 "typo3/cms-frontend": "^14.3"
             },
             "require-dev": {
+                "jkphl/html-shrink": "dev-main",
                 "phpunit/phpunit": "^13",
                 "saschaegerer/phpstan-typo3": "*",
                 "ssch/typo3-rector": "^3.18",
                 "tollwerk/guidelines": "dev-main",
                 "typo3/testing-framework": "^9.7"
+            },
+            "suggest": {
+                "jkphl/html-shrink": "Shrinks the HTML of pages, see config.tx_twbase.shrink"
             },
             "default-branch": true,
             "type": "typo3-cms-extension",
@@ -6062,7 +6066,7 @@
                 "source": "https://code.tollwerk.net/tollwerk/typo3/extensions/tw-base/-/tree/main",
                 "issues": "https://code.tollwerk.net/tollwerk/typo3/extensions/tw-base/-/issues"
             },
-            "time": "2026-12-15T00:16:50+00:00"
+            "time": "2026-12-21T11:37:29+01:00"
         },
         {
             "name": "typo3/class-alias-loader",
@@ -13075,12 +13079,12 @@
             "source": {
                 "type": "git",
                 "url": "git@code.tollwerk.net:tollwerk/guidelines.git",
-                "reference": "ef07571dc84b7bf2177acffbbbed19ea08817f53"
+                "reference": "bc7b787f34ac1ee0d96f394510d56c910db9e330"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://code.tollwerk.net/api/v4/projects/tollwerk%2Fguidelines/repository/archive.zip?sha=ef07571dc84b7bf2177acffbbbed19ea08817f53",
-                "reference": "ef07571dc84b7bf2177acffbbbed19ea08817f53",
+                "url": "https://code.tollwerk.net/api/v4/projects/tollwerk%2Fguidelines/repository/archive.zip?sha=bc7b787f34ac1ee0d96f394510d56c910db9e330",
+                "reference": "bc7b787f34ac1ee0d96f394510d56c910db9e330",
                 "shasum": ""
             },
             "require": {
@@ -13150,7 +13154,7 @@
                 "source": "https://code.tollwerk.net/tollwerk/guidelines/-/tree/main",
                 "issues": "https://code.tollwerk.net/tollwerk/guidelines/-/issues"
             },
-            "time": "2026-12-14T00:07:46+00:00"
+            "time": "2026-12-21T09:15:47+01:00"
         },
         {
             "name": "tollwerk/tw-kaleidoskop",
