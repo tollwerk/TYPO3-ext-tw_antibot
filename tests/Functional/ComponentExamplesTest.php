@@ -21,8 +21,8 @@ use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Container\ContainerExceptionInterface;
-use Tollwerk\TwBase\Component\Example\ExampleRenderer;
-use Tollwerk\TwBase\Component\Example\Examples;
+use Tollwerk\TwKaleidoskop\Example\ExampleRenderer;
+use Tollwerk\TwKaleidoskop\Example\Examples;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use UnexpectedValueException;
 
@@ -44,7 +44,11 @@ final class ComponentExamplesTest extends FunctionalTestCase
      * @var array<non-empty-string>
      */
     #[Override]
-    protected array $testExtensionsToLoad = ['tollwerk/tw-base', 'tollwerk/tw-antibot'];
+    protected array $testExtensionsToLoad = [
+        'tollwerk/tw-base',
+        'tollwerk/tw-kaleidoskop',
+        'tollwerk/tw-antibot',
+    ];
 
     /**
      * Extensions of the core that tw_base needs
