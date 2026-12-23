@@ -2,4 +2,5 @@
 <f:argument name="expired" type="bool" optional="1" default="0" description="Whether the submission expired and the form is shown again, from the view of the guard; adds an explanation that takes the focus" />
 <f:if condition="{expired}"><p class="AntibotFields__expired" tabindex="-1" autofocus><f:translate key="tw_antibot.messages:fields.expired" /></p></f:if>
 <f:for each="{fields}" as="field"><f:if condition="{field.type} == 'hidden'"><input type="hidden" name="{field.name}" value="{field.value}" /></f:if></f:for>
-<div class="AntibotFields" hidden><f:for each="{fields}" as="field"><f:if condition="{field.type} != 'hidden'"><input class="AntibotFields__trap" type="{field.type}" name="{field.name}" value="{field.value}" tabindex="-1" autocomplete="off" /></f:if></f:for></div>
+<f:comment>A text browser such as Lynx shows hidden content, so each trap says that it stays empty</f:comment>
+<div class="AntibotFields" hidden><f:for each="{fields}" as="field"><f:if condition="{field.type} != 'hidden'"><label class="AntibotFields__label"><f:translate key="tw_antibot.messages:fields.trap" /> <input class="AntibotFields__trap" type="{field.type}" name="{field.name}" value="{field.value}" tabindex="-1" autocomplete="off" /></label></f:if></f:for></div>

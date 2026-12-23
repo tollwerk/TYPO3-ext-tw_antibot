@@ -24,6 +24,7 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 
 ### Geändert
 
+- Jedes Köderfeld steht in einer Beschriftung mit der Bitte, es leer zu lassen: Ein Textbrowser wie Lynx zeigt den verborgenen Bereich und die Felder darin.
 - Die Tests rendern die Beispiele der Komponenten mit `tollwerk/tw-kaleidoskop`, einer neuen Entwicklungsabhängigkeit; das Lesen und Rendern der Beispiele ist aus `tw_base` dorthin umgezogen.
 - Für TYPO3 14 und PHP 8.5 neu aufgebaut, nach den tollwerk guidelines.
 - Die Einstellungen kommen aus den Einstellungen der Site statt aus TypoScript; die Kontaktadresse fällt auf `twBase.mail.contact` zurück.

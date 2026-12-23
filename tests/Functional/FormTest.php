@@ -198,6 +198,11 @@ final class FormTest extends FunctionalTestCase
                 (string) $trap->getAttribute('name'),
             );
             self::assertSame('-1', $trap->getAttribute('tabindex'));
+            // A text browser shows the traps, so their label asks to leave them empty
+            $label = $trap->parentNode;
+            self::assertInstanceOf(Element::class, $label);
+            self::assertSame('AntibotFields__label', $label->getAttribute('class'));
+            self::assertNotSame('', trim((string) $label->textContent));
         }
 
         $hidden = 'form input[type="hidden"][name$="][hmac]"], form input[type="hidden"][name$="][ts]"]';

@@ -30,6 +30,9 @@
             <trans-unit id="fields.expired" resname="fields.expired">
                 <source>This form did not reach us: it was open for a long time, or your session changed in the meantime. What you entered is still here; please check it and send the form again.</source>
             </trans-unit>
+            <trans-unit id="fields.trap" resname="fields.trap">
+                <source>Please leave this field empty</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

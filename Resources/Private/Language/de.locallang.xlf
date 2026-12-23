@@ -39,6 +39,10 @@
                 <source>This form did not reach us: it was open for a long time, or your session changed in the meantime. What you entered is still here; please check it and send the form again.</source>
                 <target>Das Formular ist nicht bei uns angekommen: Es war lange geöffnet, oder Ihre Sitzung hat sich inzwischen geändert. Ihre Eingaben stehen noch im Formular; bitte prüfen Sie sie und senden Sie das Formular noch einmal ab.</target>
             </trans-unit>
+            <trans-unit id="fields.trap" resname="fields.trap" approved="yes">
+                <source>Please leave this field empty</source>
+                <target>Bitte lassen Sie dieses Feld leer</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>
