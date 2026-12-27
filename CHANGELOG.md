@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 
 ## Unreleased
 
+## 14.0.0 - 2026-12-27
+
 ### Hinzugefügt
 
 - Komponenten unter `twc:antibot.*` mit der Priorität 30: die Schutzfelder und der Hinweis bei einer Sperre.
