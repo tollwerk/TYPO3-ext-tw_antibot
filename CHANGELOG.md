@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an der Extension. Das Format folgt [Keep a Change
 
 ## Unreleased
 
+### Sicherheit
+
+- Ein Link mit den Feldern eines Formulars sperrt nicht mehr die Adresse der Person, die ihn öffnet: `Guard::isSubmitted()` zählt nur Requests mit der Methode, mit der das Formular gesendet wird.
+
 ## 14.0.0 - 2026-12-27
 
 ### Hinzugefügt

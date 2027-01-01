@@ -123,7 +123,7 @@ $this->view->assignMultiple(['closed' => $closed, 'antibot' => $guard->view()]);
 ```
 
 - **`create()`** nimmt den Request, den Namen des Formulars, die Optionen wie bei EXT:form und den Scope, unter dem das Formular seine Felder sendet.
-- **`isSubmitted()`** sagt, ob der Request dieses Formular sendet: ob Body oder Query seinen Scope tragen. Nur dann darf `judge()` folgen. Ein POST eines anderen Formulars auf derselben Seite trägt keine Schutzfelder dieses Formulars und würde abgelehnt. Ein Formular ohne Scope zählt jeden POST.
+- **`isSubmitted()`** sagt, ob der Request dieses Formular sendet: ob Body oder Query seinen Scope tragen und die Methode die letzte aus `methods` ist, in der Vorgabe also POST. So sperrt ein Link mit Feldern des Formulars niemanden. Nur dann darf `judge()` folgen. Ein POST eines anderen Formulars auf derselben Seite trägt keine Schutzfelder dieses Formulars und würde abgelehnt. Ein Formular ohne Scope zählt jeden POST.
 - **`judge()`** beurteilt die Einsendung einmal und liefert ein `Verdict`. Nur eine Einsendung, für die `isAccepted()` wahr ist, darf das Formular verarbeiten. `isClosed()` ist wahr, wenn der Hinweis an die Stelle des Formulars tritt. `isBanned()` sagt auch ohne Einsendung, ob der Client gesperrt ist.
 
   | Urteil | `isAccepted()` | `isClosed()` | Bedeutung |

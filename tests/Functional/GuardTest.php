@@ -317,7 +317,9 @@ final class GuardTest extends FunctionalTestCase
     }
 
     /**
-     * A request sends the form if it carries the scope of the form, in its body or its query
+     * A request sends the form if it carries the scope of the form and has the method the form is sent with
+     *
+     * A link with the fields of a form that is sent with POST would otherwise ban whoever opens it.
      *
      * @return void
      *
@@ -335,7 +337,8 @@ final class GuardTest extends FunctionalTestCase
         $own = $this->request('POST', ['tx_test' => ['q' => 'x']]);
         self::assertTrue($this->guard($own, self::OPTIONS)->isSubmitted());
         $query = $this->request('GET')->withQueryParams(['tx_test' => ['q' => 'x']]);
-        self::assertTrue($this->guard($query, self::OPTIONS)->isSubmitted());
+        self::assertFalse($this->guard($query, self::OPTIONS)->isSubmitted());
+        self::assertTrue($this->guard($query, ['methods' => 'GET-GET'])->isSubmitted());
     }
 
     /**

@@ -228,15 +228,21 @@ final class Guard
      * Whether the request sends this form
      *
      * A form sends its fields under its scope. A request without them sends another form, or none, and must not be
-     * judged: the judgement would refuse it, and ban its client, for the fields it lacks. A form without a scope cannot
-     * tell its submissions from others and counts every POST.
+     * judged: the judgement would refuse it, and ban its client, for the fields it lacks. Neither must a request with
+     * another method than the form is sent with: a link with such fields would ban whoever opens it. A form without a
+     * scope cannot tell its submissions from others and counts every POST.
      *
      * @return boolean
      */
     public function isSubmitted(): bool
     {
+        $method = strtoupper($this->request->getMethod());
         if ([] === $this->scope) {
-            return 'POST' === strtoupper($this->request->getMethod());
+            return 'POST' === $method;
+        }
+
+        if ('' !== $this->options->methods && !str_ends_with('-' . $this->options->methods, '-' . $method)) {
+            return false;
         }
 
         $body = $this->request->getParsedBody();
