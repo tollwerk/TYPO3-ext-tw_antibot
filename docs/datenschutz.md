@@ -14,7 +14,7 @@ Der Datensatz wird gelöscht, wenn die Sperre endet, spätestens nach `twAntibot
 
 ## Gedächtnis für Inhalte
 
-Ein Formular mit `duplicates` merkt sich eine angenommene Einsendung, um denselben Inhalt nicht zweimal anzunehmen. Im Cache `tw_antibot` steht dazu nur ein Hash der Werte der Felder unter `parameters`, nicht die Werte selbst, und er verfällt nach `lifetime` Sekunden, als Vorgabe `twAntibot.duplicateLifetime`.
+Ein Formular mit `duplicates` merkt sich eine angenommene Einsendung, um denselben Inhalt nicht zweimal anzunehmen. Im Cache `tw_antibot` steht dazu nur ein Hash der Werte der Felder unter `parameters`, nicht die Werte selbst, und er verfällt nach `lifetime` Sekunden, als Vorgabe `twAntibot.duplicateLifetime`. TYPO3 beachtet einen verfallenen Eintrag nicht mehr, löscht ihn in der Datenbank aber erst mit der Zeitaufgabe „Garbage Collection“ für den Cache-Backend-Typ `Typo3DatabaseBackend`; jede Instanz braucht sie.
 
 ## Schutzfelder
 
